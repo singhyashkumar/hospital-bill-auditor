@@ -11,7 +11,7 @@ const STOP_WORDS = new Set([
 
 function extractQualifiers(value: string = ''): Set<string> {
   const text = normalizeText(value).replace(/\b(sugar|glucose)\s+test\s+f\b/g, '$1 fasting');
-  const qualifiers = new Set();
+  const qualifiers = new Set<string>();
   if (/\b(?:fasting|fbs)\b/.test(text)) qualifiers.add('fasting');
   if (/\b(?:post\s+prandial|postprandial|ppbs|after\s+meal)\b/.test(text)) qualifiers.add('postprandial');
   if (/\b(?:random|rbs)\b/.test(text)) qualifiers.add('random');
@@ -240,7 +240,7 @@ export function analyzeBill(rows: BillRow[], context: AuditContext, benchmarks: 
 export function roundMoney(value: number): number {
   return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 }
-export function buildQuestions(audit: AuditReport): string[] {
+export function buildQuestions(audit: Pick<AuditReport, 'items'>): string[] {
   const questions = [];
   for (const { row, match, flags } of audit.items) {
     for (const flag of flags) {

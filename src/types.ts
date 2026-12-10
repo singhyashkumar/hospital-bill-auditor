@@ -54,6 +54,7 @@ export interface AuditFlag {
   billedUnitRate?: number;
   expectedTotal?: number;
   difference?: number;
+  percent?: number;
 }
 
 export interface AuditItem {

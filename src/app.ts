@@ -15,7 +15,7 @@ const els: Record<string, any> = {
   questions: $('#questionsSheet'), letter: $('#letterOutput'), toast: $('#toast'),
 };
 
-function escapeHtml(value = '') {
+function escapeHtml(value: unknown = ''): string {
   return String(value).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -183,7 +183,7 @@ function syncLetter() {
     questions,
   });
 }
-function money(value: number | string): string {
+function money(value: unknown): string {
   return '₹' + Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits:2 });
 }
 function renderResults(audit: AuditReport): void {
@@ -222,7 +222,7 @@ function renderResults(audit: AuditReport): void {
       : 'Please confirm that this service was provided, the quantity is correct and the billed amount follows the applicable tariff.';
     const pendingMatch = entry.match.matchLevel === 'possible';
     const qualifierConflict = Boolean(entry.match.qualifierMismatch);
-    const billedUnitRate = entry.row.quantity > 0 ? entry.row.total / entry.row.quantity : entry.row.total;
+    const billedUnitRate = entry.row.quantity > 0 ? Number(entry.row.total) / entry.row.quantity : Number(entry.row.total);
     const unitComparison = priceFlag
       ? '<span class="finding-unit-comparison">' + money(billedUnitRate) + ' per unit billed vs ' +
         money(priceFlag.benchmarkRate) + ' per unit selected CGHS reference' +
@@ -353,7 +353,7 @@ function loadSample() {
 }
 function downloadCsv() {
   if (!state.audit) return;
-  const rows = [['Bill serial no.','Description','Quantity','Billed total INR','Bill date','Reference candidate / confirmed match','Reference code','Match confidence %','Match status','Flags']];
+  const rows: unknown[][] = [['Bill serial no.','Description','Quantity','Billed total INR','Bill date','Reference candidate / confirmed match','Reference code','Match confidence %','Match status','Flags']];
   for (const entry of state.audit.items) {
     const matchStatus = entry.match.userConfirmed ? 'User confirmed'
       : entry.match.matchLevel === 'matched' ? 'Automatic strong match'
