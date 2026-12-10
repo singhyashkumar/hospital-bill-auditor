@@ -10,13 +10,13 @@ export const DATASET_META = {
   entryCount: 129,
   currentnessNote: 'The October 2025 schedule was identified in the reviewed sources as the general schedule; this small dataset does not guarantee that every later item-specific ceiling, clarification or corrigendum has been incorporated.',
   sourceUrl: 'https://dtl.gov.in/WriteReadData/userfiles/file/CGHS%20rate%20list%202025_merged.pdf',
-  extractionNote: 'Selected rows transcribed from the CGHS rate-list tables: Tier I (X) printed pages 7–12 and Tier III (Z) printed pages 215–219. Values are semi-private-ward rates; consultation and investigation rates are stated to remain uniform irrespective of ward entitlement. This is a limited starter subset, not the complete schedule.',
+  extractionNote: 'Selected rows transcribed from the CGHS rate-list tables: Tier I (X) printed pages 7–12 and Tier III (Z) printed pages 215–219. Rates are transcribed from the semi-private ward columns. The schedule states that investigation rates remain uniform by ward; inpatient consultation is retained for text matching but is not compared because ward entitlement is not captured by this prototype.',
   coverage: ['X', 'Z'],
   notIncluded: ['Tier II (Y) rates', 'Most procedures and surgery packages', 'Consumables and medicines', 'Other government schemes', 'Private hospital tariff schedules'],
 };
 export const BENCHMARKS = [
   { code:'CN001', name:'Consultation OPD', aliases:['OPD consultation','outpatient consultation','doctor consultation OPD'], category:'Consultation', rates:{X:{nonNabh:350,nabh:350,superSpeciality:350},Z:{nonNabh:350,nabh:350,superSpeciality:350}}, page:{X:7,Z:215} },
-  { code:'CN002', name:'Consultation for Inpatients', aliases:['inpatient consultation','IP consultation','doctor visit inpatient'], category:'Consultation', rates:{X:{nonNabh:350,nabh:350,superSpeciality:350},Z:{nonNabh:350,nabh:350,superSpeciality:350}}, page:{X:7,Z:215} },
+  { code:'CN002', name:'Consultation for Inpatients', compareDisabled:true, aliases:['inpatient consultation','IP consultation','doctor visit inpatient'], category:'Consultation', rates:{X:{nonNabh:350,nabh:350,superSpeciality:350},Z:{nonNabh:350,nabh:350,superSpeciality:350}}, page:{X:7,Z:215} },
   { code:'CN003', name:'Consultation OPD – Super speciality/Psychiatry', aliases:['super speciality consultation','psychiatry consultation','psychiatrist consultation'], category:'Consultation', rates:{X:{nonNabh:700,nabh:700,superSpeciality:700},Z:{nonNabh:700,nabh:700,superSpeciality:700}}, page:{X:7,Z:215} },
   { code:'LB001', name:'Urine Routine – pH, Specific Gravity, Sugar, Protein and Microscopy', aliases:['urine routine','urine r/e','urine complete examination','urine analysis routine'], category:'Laboratory Investigation', rates:{X:{nonNabh:85,nabh:100,superSpeciality:100},Z:{nonNabh:68,nabh:80,superSpeciality:80}}, page:{X:7,Z:215} },
   { code:'LB002', name:'Urine Microalbumin', aliases:['urine micro albumin','microalbumin urine','urine albumin micro'], category:'Laboratory Investigation', rates:{X:{nonNabh:207,nabh:243,superSpeciality:243},Z:{nonNabh:165,nabh:194,superSpeciality:194}}, page:{X:7,Z:215} },
