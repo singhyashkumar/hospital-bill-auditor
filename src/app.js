@@ -1,0 +1,372 @@
+import { BENCHMARKS, DATASET_META } from './benchmark-data.js';
+import { analyzeBill, buildLetter, buildQuestions } from './audit-engine.js';
+import { parseBillText } from './bill-parser.js';
+
+const $ = (selector) => document.querySelector(selector);
+const state = { rows: [], audit: null, tesseractWorker: null, processingToken: 0, progressCallback: () => {} };
+const els = {
+  file: $('#billFile'), drop: $('#dropZone'), status: $('#fileStatus'),
+  progress: $('#progressWrap'), progressBar: $('#progressBar'), progressText: $('#progressText'),
+  text: $('#extractedText'), parse: $('#parseText'), message: $('#parseMessage'),
+  table: $('#lineItems'), count: $('#lineCount'), validation: $('#validationMessage'),
+  results: $('#results'), summary: $('#summaryCards'), findings: $('#findingsList'),
+  questions: $('#questionsSheet'), letter: $('#letterOutput'), toast: $('#toast'),
+};
+
+function escapeHtml(value = '') {
+  return String(value).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function showToast(message) {
+  els.toast.textContent = message;
+  els.toast.classList.add('show');
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => els.toast.classList.remove('show'), 2800);
+}
+function setFileStatus(message, ok = false) {
+  els.status.innerHTML = '<span class="status-dot ' + (ok ? 'ok' : '') + '"></span><span>' + escapeHtml(message) + '</span>';
+}
+function setProgress(percent, message) {
+  els.progress.hidden = false;
+  els.progressBar.style.width = Math.max(0, Math.min(100, percent)) + '%';
+  els.progressText.textContent = message;
+}
+function hideProgress() { els.progress.hidden = true; }
+
+async function loadScript(src, globalName) {
+  if (window[globalName]) return window[globalName];
+  await new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = src;
+    script.async = true;
+    script.onload = resolve;
+    script.onerror = () => reject(new Error('The document-reading library could not load. Check your internet connection and try again.'));
+    document.head.append(script);
+  });
+  if (!window[globalName]) throw new Error('The document-reading library loaded, but its browser API was not found.');
+  return window[globalName];
+}
+async function getTesseractWorker() {
+  if (state.tesseractWorker) return state.tesseractWorker;
+  const tesseract = await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js', 'Tesseract');
+  state.tesseractWorker = await tesseract.createWorker('eng', 1, {
+    logger: (message) => {
+      if (message.status === 'recognizing text') state.progressCallback(Math.round((message.progress || 0) * 100));
+    },
+  });
+  return state.tesseractWorker;
+}
+async function ocrCanvas(canvas, onProgress = () => {}) {
+  state.progressCallback = onProgress;
+  const worker = await getTesseractWorker();
+  const result = await worker.recognize(canvas);
+  return result.data.text || '';
+}
+async function readImage(file, token) {
+  const image = await createImageBitmap(file);
+  const scale = Math.min(1.8, 2400 / Math.max(image.width, image.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(image.width * scale);
+  canvas.height = Math.round(image.height * scale);
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  image.close?.();
+  return ocrCanvas(canvas, (percent) => {
+    if (token === state.processingToken) setProgress(15 + percent * 0.8, 'Reading image text… ' + percent + '%');
+  });
+}
+async function readPdf(file, token) {
+  const pdfjs = await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs';
+  const bytes = await file.arrayBuffer();
+  const pdf = await pdfjs.getDocument({ data: bytes }).promise;
+  const pages = Math.min(pdf.numPages, 8);
+  const output = [];
+  try {
+    for (let pageNo = 1; pageNo <= pages; pageNo++) {
+      if (token !== state.processingToken) return '';
+      setProgress((pageNo - 1) / pages * 100, 'Reading PDF page ' + pageNo + ' of ' + pages + '…');
+      const page = await pdf.getPage(pageNo);
+      const content = await page.getTextContent();
+      let pageText = content.items.map((item) => item.str + (item.hasEOL ? '\n' : ' '))
+        .join('').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+      if (pageText.length < 35) {
+        const viewport = page.getViewport({ scale: 1.8 });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+        pageText = await ocrCanvas(canvas, (percent) => {
+          if (token === state.processingToken) {
+            setProgress(((pageNo - 1) / pages * 100) + percent / pages, 'OCR page ' + pageNo + ' of ' + pages + '… ' + percent + '%');
+          }
+        });
+      }
+      if (pageText) output.push('--- Page ' + pageNo + ' ---\n' + pageText);
+    }
+    if (pdf.numPages > pages) output.push('\n[Only the first ' + pages + ' pages were processed in this browser session. Remaining pages were not read.]');
+    return output.join('\n\n');
+  } finally {
+    await pdf.destroy();
+  }
+}
+async function processFile(file) {
+  if (!file) return;
+  const token = ++state.processingToken;
+  const extension = (file.name.split('.').pop() || '').toLowerCase();
+  const fallbackTypes = { pdf:'application/pdf', jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', webp:'image/webp' };
+  const type = file.type || fallbackTypes[extension] || '';
+  if (!['application/pdf','image/jpeg','image/png','image/webp'].includes(type)) {
+    setFileStatus('Unsupported file type. Use a PDF, JPG, PNG or WebP image.');
+    return;
+  }
+  if (!file.size) { setFileStatus('This file is empty. Choose another PDF or image.'); return; }
+  if (file.size > 20 * 1024 * 1024) { setFileStatus('File is larger than 20 MB. Choose a smaller file.'); return; }
+  state.rows = [];
+  state.audit = null;
+  renderRows();
+  els.results.hidden = true;
+  els.message.textContent = '';
+  setFileStatus('Selected ' + file.name + ' · ' + (file.size / 1024 / 1024).toFixed(1) + ' MB');
+  setProgress(3, 'Preparing document…');
+  try {
+    const text = type === 'application/pdf' ? await readPdf(file, token) : await readImage(file, token);
+    if (token !== state.processingToken) return;
+    els.text.value = text;
+    setProgress(100, 'Text extraction finished. Review the text for OCR mistakes.');
+    setFileStatus('Text extracted from ' + file.name + '. Review it below.', true);
+    els.text.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    showToast('Text extraction finished. Check all amounts before parsing.');
+  } catch (error) {
+    if (token !== state.processingToken) return;
+    console.error(error);
+    setFileStatus(error.message || 'Could not read this file.');
+    setProgress(0, 'Extraction failed. Check the file and connection, then try again.');
+    showToast(error.message || 'File reading failed.');
+  }
+}
+function newId() { return 'line-' + Date.now() + '-' + Math.random().toString(16).slice(2, 7); }
+function addRow(row = { description:'', quantity:1, total:'', date:'' }) {
+  state.rows.push({ id:newId(), ...row });
+  renderRows();
+}
+function renderRows() {
+  if (!state.rows.length) {
+    els.table.innerHTML = '<tr class="empty-row"><td colspan="5">No entries yet. Upload a bill or add a line manually.</td></tr>';
+  } else {
+    els.table.innerHTML = state.rows.map((row) =>
+      '<tr data-id="' + escapeHtml(row.id) + '">' +
+      '<td><input aria-label="Item or service" data-field="description" value="' + escapeHtml(row.description) + '" placeholder="e.g. Complete blood count" /></td>' +
+      '<td><input aria-label="Quantity" data-field="quantity" inputmode="decimal" type="number" min="0.01" step="0.01" value="' + escapeHtml(row.quantity) + '" /></td>' +
+      '<td><input aria-label="Billed total" data-field="total" inputmode="decimal" type="number" min="0" step="0.01" value="' + escapeHtml(row.total) + '" placeholder="0.00" /></td>' +
+      '<td><input aria-label="Date" data-field="date" type="text" value="' + escapeHtml(row.date || '') + '" placeholder="DD/MM/YYYY" /></td>' +
+      '<td><button type="button" class="remove-line" aria-label="Remove line" title="Remove line" data-remove="' + escapeHtml(row.id) + '">×</button></td></tr>'
+    ).join('');
+  }
+  els.count.textContent = state.rows.length + ' line item' + (state.rows.length === 1 ? '' : 's');
+}
+function syncLetter() {
+  const questions = state.audit ? buildQuestions(state.audit) : [];
+  const list = questions.length ? questions.map((q) => '<li>' + escapeHtml(q) + '</li>').join('')
+    : '<li>No automated questions were triggered. You can still request an explanation of any unclear item.</li>';
+  els.questions.innerHTML = '<h4>Questions to ask</h4><ul>' + list + '</ul>';
+  els.letter.textContent = buildLetter({
+    hospitalName: $('#hospitalName').value,
+    billNumber: $('#billNumber').value,
+    questions,
+  });
+}
+function money(value) {
+  return '₹' + Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits:2 });
+}
+function renderResults(audit) {
+  const summary = audit.summary;
+  const cards = [
+    ['BILL TOTAL', money(summary.billTotal), 'Sum of the entered line items'],
+    ['ENTRIES TO CHECK', summary.flagged, 'Possible issues or uncertain matches'],
+    ['ABOVE REFERENCE', summary.aboveRate, 'Only where a selected rate applies'],
+    ['NO REFERENCE', summary.noReference, 'Not covered by this starter dataset'],
+  ];
+  els.summary.innerHTML = cards.map((entry) =>
+    '<div class="summary-card"><span class="summary-label">' + entry[0] + '</span><strong>' + entry[1] +
+    '</strong><small>' + entry[2] + '</small></div>'
+  ).join('');
+  $('#resultsSummary').textContent = summary.lineCount + ' entries reviewed · ' + money(summary.billTotal) +
+    ' total across entered lines. This report is a prompt for verification, not a verdict.';
+  const icons = { 'above-rate':'₹', repeat:'↻', 'package-overlap':'⊕', 'possible-match':'?', 'no-rate':'—', unmatched:'⌕', context:'i', 'rate-ok':'✓' };
+  els.findings.innerHTML = audit.items.map((entry) => {
+    const benchmark = entry.match.matchLevel === 'matched' ? entry.match.item : null;
+    const alert = entry.flags.some((flag) => flag.level === 'alert');
+    const good = entry.flags.some((flag) => flag.level === 'good');
+    const meta = benchmark ? benchmark.code + ' · ' + Math.round(entry.match.score * 100) + '% match' :
+      Math.round(entry.match.score * 100) + '% closest text match';
+    const details = entry.flags.map((flag) => flag.title + '. ' + flag.detail).join(' ');
+    const reference = benchmark
+      ? '<p class="finding-source">Reference: ' + escapeHtml(benchmark.name) + ' (' + escapeHtml(benchmark.code) +
+        ') · CGHS ' + escapeHtml(audit.context.cityTier || '—') + ' category · Printed page ' +
+        escapeHtml(benchmark.page?.[audit.context.cityTier] ?? '—') + '.</p>' : '';
+    return '<article class="finding"><span class="finding-icon ' + (alert ? 'alert' : good ? 'good' : 'info') + '">' +
+      (icons[entry.flags[0]?.type] || 'i') + '</span><div><h4>' + escapeHtml(entry.row.description) + ' · ' +
+      money(entry.row.total) + '</h4><p>' + escapeHtml(details) + '</p>' + reference +
+      '</div><span class="finding-meta">' + escapeHtml(meta) + '</span></article>';
+  }).join('') || '<p>No line items were available to review.</p>';
+  syncLetter();
+  els.results.hidden = false;
+  els.results.scrollIntoView({ behavior:'smooth', block:'start' });
+}
+function runAudit() {
+  const validation = [];
+  if (!state.rows.length) validation.push('Add at least one bill entry.');
+  if (!$('#cityTier').value) validation.push('Select a hospital city category or choose Not sure.');
+  if (!$('#accreditation').value) validation.push('Select hospital accreditation/type or choose Not sure.');
+  if (!$('#treatmentDate').value) validation.push('Select the treatment or discharge date.');
+  if (state.rows.some((row) => !String(row.description || '').trim() || !(Number(row.quantity) > 0) || !(Number(row.total) > 0))) {
+    validation.push('Every row needs a description, quantity above zero and billed total greater than zero.');
+  }
+  if (validation.length) {
+    els.results.hidden = true;
+    els.validation.textContent = validation.join(' ');
+    return;
+  }
+  els.validation.textContent = '';
+  const context = {
+    cityTier: $('#cityTier').value,
+    accreditation: $('#accreditation').value,
+    billContext: $('#billContext').value,
+    treatmentDate: $('#treatmentDate').value,
+    eligibleBeneficiary: $('#eligibleBeneficiary').value,
+    empanelledHospital: $('#empanelledHospital').value,
+  };
+  state.audit = analyzeBill(state.rows, context, BENCHMARKS);
+  renderResults(state.audit);
+}
+function loadSample() {
+  state.processingToken++;
+  els.file.value = '';
+  hideProgress();
+  setFileStatus('Fictional demo bill loaded.');
+  $('#cityTier').value = 'X';
+  $('#accreditation').value = 'nabh';
+  $('#billContext').value = 'cghs';
+  $('#treatmentDate').value = '2026-11-18';
+  $('#eligibleBeneficiary').value = 'yes';
+  $('#empanelledHospital').value = 'yes';
+  $('#cghsFields').hidden = false;
+  state.rows = [
+    { id:newId(), description:'OPD consultation', quantity:1, total:500, date:'18/11/2026' },
+    { id:newId(), description:'CBC', quantity:1, total:900, date:'18/11/2026' },
+    { id:newId(), description:'Haemoglobin test', quantity:1, total:180, date:'18/11/2026' },
+    { id:newId(), description:'TLC test', quantity:1, total:220, date:'18/11/2026' },
+    { id:newId(), description:'Urine routine', quantity:1, total:150, date:'18/11/2026' },
+    { id:newId(), description:'Disposable syringe', quantity:2, total:120, date:'18/11/2026' },
+  ];
+  els.text.value = 'SAMPLE BILL — FICTIONAL DATA ONLY\nOPD consultation 1 500 500\nCBC 1 900 900\nHaemoglobin test 1 180 180\nTLC test 1 220 220\nUrine routine 1 150 150\nDisposable syringe 2 60 120';
+  renderRows();
+  state.audit = null;
+  $('#hospitalName').value = 'Example City Hospital';
+  $('#billNumber').value = 'DEMO-2026-041';
+  els.results.hidden = true;
+  showToast('Fictional sample loaded. Run the review to see how flags work.');
+  $('#auditor').scrollIntoView({ behavior:'smooth' });
+}
+function downloadCsv() {
+  if (!state.audit) return;
+  const rows = [['Description','Quantity','Billed total INR','Bill date','Matched reference','Reference code','Match score','Flags']];
+  for (const entry of state.audit.items) {
+    rows.push([entry.row.description,entry.row.quantity,entry.row.total,entry.row.date,
+      entry.match.item?.name || '',entry.match.item?.code || '',Math.round(entry.match.score * 100),
+      entry.flags.map((flag) => flag.title).join('; ')]);
+  }
+  const safeCell = (cell) => {
+    const value = String(cell ?? '');
+    const safe = /^[\s\u0000-\u001f]*[=+@-]/.test(value) ? "'" + value : value;
+    return '"' + safe.replace(/"/g, '""') + '"';
+  };
+  const csv = '\uFEFF' + rows.map((row) => row.map(safeCell).join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'billcheck-review.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+els.file.addEventListener('change', (event) => {
+  const file = event.target.files?.[0];
+  processFile(file);
+  event.target.value = '';
+});
+els.drop.addEventListener('dragover', (event) => { event.preventDefault(); els.drop.classList.add('drag-over'); });
+els.drop.addEventListener('dragleave', () => els.drop.classList.remove('drag-over'));
+els.drop.addEventListener('drop', (event) => {
+  event.preventDefault();
+  els.drop.classList.remove('drag-over');
+  processFile(event.dataTransfer.files?.[0]);
+});
+els.parse.addEventListener('click', () => {
+  const rows = parseBillText(els.text.value);
+  if (!rows.length) {
+    els.message.textContent = 'No clear line items found. Add them manually below.';
+    return;
+  }
+  state.rows = rows.map((row) => ({ id:newId(), ...row }));
+  state.audit = null;
+  renderRows();
+  els.results.hidden = true;
+  els.message.textContent = 'Created ' + rows.length + ' draft entries. Verify every amount and quantity.';
+  showToast('Draft line items created. Check every amount before review.');
+});
+els.table.addEventListener('input', (event) => {
+  const input = event.target.closest('input[data-field]');
+  if (!input) return;
+  const row = state.rows.find((item) => item.id === input.closest('tr')?.dataset.id);
+  if (row) row[input.dataset.field] = input.value;
+  state.audit = null;
+  els.results.hidden = true;
+});
+els.table.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-remove]');
+  if (!button) return;
+  state.rows = state.rows.filter((row) => row.id !== button.dataset.remove);
+  state.audit = null;
+  renderRows();
+  els.results.hidden = true;
+});
+$('#addLine').addEventListener('click', () => { state.audit = null; els.results.hidden = true; addRow(); });
+$('#runAudit').addEventListener('click', runAudit);
+$('#loadSample').addEventListener('click', loadSample);
+$('#printReport').addEventListener('click', () => window.print());
+$('#downloadCsv').addEventListener('click', downloadCsv);
+$('#copyLetter').addEventListener('click', async () => {
+  syncLetter();
+  try {
+    await navigator.clipboard.writeText(els.letter.textContent);
+    showToast('Draft letter copied.');
+  } catch {
+    showToast('Clipboard access is unavailable. Select and copy the letter manually.');
+  }
+});
+$('#hospitalName').addEventListener('input', syncLetter);
+$('#billNumber').addEventListener('input', syncLetter);
+$('#billContext').addEventListener('change', () => {
+  state.audit = null;
+  els.results.hidden = true;
+  $('#cghsFields').hidden = $('#billContext').value !== 'cghs';
+});
+['accreditation','treatmentDate','eligibleBeneficiary','empanelledHospital'].forEach((id) => {
+  $('#' + id).addEventListener('change', () => { state.audit = null; els.results.hidden = true; });
+});
+$('#cityTier').addEventListener('change', () => {
+  state.audit = null;
+  els.results.hidden = true;
+  const tier = $('#cityTier').value;
+  $('#tierWarning').innerHTML = tier === 'Y'
+    ? '<span class="warning-symbol">i</span><span><strong>Tier II rates are not loaded yet.</strong> Do not substitute Tier I or Tier III rates.</span>'
+    : '<span class="warning-symbol">i</span><span><strong>Reference coverage is limited.</strong> Tier II rates and most procedures are not yet included. Unmatched entries are not treated as compliant or non-compliant.</span>';
+});
+$('#year').textContent = new Date().getFullYear();
+renderRows();
+window.addEventListener('pagehide', () => {
+  state.tesseractWorker?.terminate?.();
+  state.tesseractWorker = null;
+});
+console.info('BillCheck reference dataset:', DATASET_META);
