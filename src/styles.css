@@ -2369,3 +2369,233 @@ body {
     font-size: 9px;
   }
 }
+
+
+/* Simplified finding hierarchy: billed amount, conclusion, question, context. */
+.finding {
+  align-items: start;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 16px;
+  padding: 22px;
+}
+.finding-content {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.finding-content > h4 {
+  margin: 0;
+  color: #173b4b;
+  font-family: var(--display-font);
+  font-size: 19px;
+  line-height: 1.35;
+  font-weight: 800;
+}
+.finding-billed-price {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid #dce7eb;
+  border-radius: 12px;
+  background: #f1f7fa;
+  text-align: left;
+}
+.finding-billed-price span {
+  color: #47656e;
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 800;
+  letter-spacing: .45px;
+}
+.finding-billed-price strong {
+  color: #173b4b;
+  font-family: var(--display-font);
+  font-size: 26px;
+  line-height: 1.2;
+  font-weight: 850;
+}
+.finding-conclusion {
+  display: grid;
+  gap: 6px;
+  padding: 16px 18px;
+  border: 1px solid #e8d9b8;
+  border-left: 4px solid #d69a3b;
+  border-radius: 13px;
+  background: #fff8eb;
+}
+.finding-conclusion.is-within {
+  border-color: #d2e7d9;
+  border-left-color: #25866d;
+  background: #f1f8f3;
+}
+.finding-conclusion.is-unavailable {
+  border-color: #dce5e7;
+  border-left-color: #6a8f9a;
+  background: #f3f7f8;
+}
+.finding-section-label {
+  color: #5c7478;
+  font-size: 11px;
+  line-height: 1.35;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+.finding-conclusion > strong {
+  color: #895c1f;
+  font-family: var(--display-font);
+  font-size: 19px;
+  line-height: 1.35;
+  font-weight: 850;
+}
+.finding-conclusion.is-within > strong {
+  color: #216b55;
+}
+.finding-conclusion.is-unavailable > strong {
+  color: #416b76;
+}
+.finding-reference-line {
+  color: #4d6863;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.finding-reference-line b {
+  color: #174d42;
+  font-size: 17px;
+}
+.finding-conclusion > small {
+  color: #5c706b;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.finding-question {
+  display: grid;
+  gap: 7px;
+  padding: 15px 17px;
+  border: 1px solid #d8e6ef;
+  border-radius: 13px;
+  background: #f2f7fb;
+}
+.finding-question .finding-section-label {
+  color: #416d82;
+}
+.finding-question p {
+  margin: 0;
+  color: #294b59;
+  font-size: 15px;
+  line-height: 1.65;
+  font-weight: 600;
+}
+.finding-explanation {
+  display: grid;
+  gap: 6px;
+  padding: 3px 1px 0;
+}
+.finding-explanation .finding-section-label {
+  color: #637d78;
+}
+.finding-explanation p {
+  margin: 0;
+  color: #40575c;
+  font-size: 14px;
+  line-height: 1.75;
+}
+.finding .finding-source {
+  margin: 0;
+  color: #526f69;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.finding .finding-meta {
+  color: #647d7c;
+  font-size: 11px;
+}
+@media (max-width: 820px) {
+  .finding {
+    grid-template-columns: 38px minmax(0, 1fr);
+    gap: 12px;
+    padding: 18px;
+  }
+  .finding-content > h4 {
+    font-size: 17px;
+  }
+  .finding-billed-price strong {
+    font-size: 24px;
+  }
+  .finding-conclusion > strong {
+    font-size: 18px;
+  }
+  .finding-question p {
+    font-size: 14px;
+  }
+  .finding-explanation p {
+    font-size: 13px;
+  }
+}
+@media (max-width: 600px) {
+  .finding {
+    grid-template-columns: 30px minmax(0, 1fr);
+    gap: 10px;
+    padding: 14px;
+  }
+  .finding-content {
+    gap: 10px;
+  }
+  .finding-content > h4 {
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  .finding-billed-price {
+    padding: 10px 12px;
+    border-radius: 10px;
+  }
+  .finding-billed-price span {
+    font-size: 11px;
+  }
+  .finding-billed-price strong {
+    font-size: 22px;
+  }
+  .finding-conclusion {
+    gap: 6px;
+    padding: 13px;
+    border-radius: 11px;
+  }
+  .finding-section-label {
+    font-size: 10px;
+  }
+  .finding-conclusion > strong {
+    font-size: 16px;
+  }
+  .finding-reference-line {
+    font-size: 13px;
+  }
+  .finding-reference-line b {
+    font-size: 15px;
+  }
+  .finding-conclusion > small {
+    font-size: 12px;
+    line-height: 1.55;
+  }
+  .finding-question {
+    gap: 6px;
+    padding: 12px;
+    border-radius: 11px;
+  }
+  .finding-question p {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .finding-explanation p {
+    font-size: 12px;
+    line-height: 1.65;
+  }
+  .finding .finding-source {
+    font-size: 11px;
+  }
+  .finding .finding-meta {
+    font-size: 10px;
+  }
+}
