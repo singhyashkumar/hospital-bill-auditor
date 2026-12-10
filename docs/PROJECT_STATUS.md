@@ -14,7 +14,7 @@
 - CSV formula-injection protection for text values exported from bill descriptions.
 - Privacy, source, disclaimer, data dictionary, benchmark pipeline and project status documentation.
 - GitHub Actions workflows for tests and GitHub Pages deployment.
-- Automated audit-engine/parser tests. Current expected result: 17 passing.
+- Automated audit-engine/parser tests. Current expected result: 23 passing.
 
 ## Intentionally not claimed as finished
 
@@ -32,7 +32,7 @@ Keep the initial product free, without accounts, payments, advertising, analytic
 
 ## Verification log
 
-- Audit-engine and parser tests: 17 passing after the fractional-quantity regression test was added.
+- Audit-engine and parser tests: 23 passing after expanded data and report-question tests were added.
 - JavaScript syntax checks: run before publishing.
 - GitHub Pages workflow included; repository Pages setting must be confirmed.
 - TinyFish live visual check: pending deployment of the public GitHub Pages site.
