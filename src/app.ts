@@ -319,7 +319,7 @@ function renderResults(audit: AuditReport): void {
         ') · CGHS ' + escapeHtml(audit.context.cityTier || '—') + ' category · Printed page ' +
         escapeHtml(benchmark.page?.[audit.context.cityTier] ?? '—') + '.</p>' : '';
     return '<article class="finding"><span class="finding-icon ' + (alert ? 'alert' : good ? 'good' : 'info') + '">' +
-      (icons[entry.flags[0]?.type] || 'i') + '</span><div class="finding-content">' +
+      (entry.flags[0] ? icons[entry.flags[0].type] : 'i') + '</span><div class="finding-content">' +
       '<h4>' + (entry.row.serialNumber != null && entry.row.serialNumber !== ''
         ? '<span class="finding-serial" aria-label="Serial number ' + escapeHtml(entry.row.serialNumber) + '" title="Serial number ' + escapeHtml(entry.row.serialNumber) + '">' + escapeHtml(entry.row.serialNumber) + '.</span>' : '') +
         escapeHtml(entry.row.description) + '</h4>' +
@@ -340,8 +340,8 @@ function getAuditContext(): AuditContext {
     accreditation: $<HTMLSelectElement>('#accreditation').value as AuditContext['accreditation'],
     billContext: $<HTMLSelectElement>('#billContext').value as AuditContext['billContext'],
     treatmentDate: $<HTMLInputElement>('#treatmentDate').value,
-    eligibleBeneficiary: $<HTMLSelectElement>('#eligibleBeneficiary').value,
-    empanelledHospital: $<HTMLSelectElement>('#empanelledHospital').value,
+    eligibleBeneficiary: $<HTMLSelectElement>('#eligibleBeneficiary').value as AuditContext['eligibleBeneficiary'],
+    empanelledHospital: $<HTMLSelectElement>('#empanelledHospital').value as AuditContext['empanelledHospital'],
   };
 }
 function runAudit(): void {
@@ -387,8 +387,8 @@ function loadSample(): void {
   els.text.value = 'SAMPLE BILL — FICTIONAL DATA ONLY\nOPD consultation 1 500 500\nCBC 1 900 900\nHaemoglobin test 1 180 180\nTLC test 1 220 220\nUrine routine 1 150 150\nDisposable syringe 2 60 120';
   renderRows();
   state.audit = null;
-  $('#hospitalName').value = 'Example City Hospital';
-  $('#billNumber').value = 'DEMO-2026-041';
+  $<HTMLInputElement>('#hospitalName').value = 'Example City Hospital';
+  $<HTMLInputElement>('#billNumber').value = 'DEMO-2026-041';
   els.results.hidden = true;
   showToast('Fictional sample loaded. Run the review to see how flags work.');
   $('#auditor').scrollIntoView({ behavior:'smooth' });
