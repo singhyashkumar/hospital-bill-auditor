@@ -264,7 +264,8 @@ function renderResults(audit: AuditReport): void {
     const pendingItem = entry.match.matchLevel === 'possible' ? entry.match.item : null;
     const pendingMatch = pendingItem !== null;
     const qualifierConflict = Boolean(entry.match.qualifierMismatch);
-    const billedUnitRate = entry.row.quantity > 0 ? Number(entry.row.total) / entry.row.quantity : Number(entry.row.total);
+    const quantity = Number(entry.row.quantity);
+    const billedUnitRate = quantity > 0 ? Number(entry.row.total) / quantity : Number(entry.row.total);
     const unitComparison = priceFlag
       ? '<span class="finding-unit-comparison">' + money(billedUnitRate) + ' per unit billed vs ' +
         money(priceFlag.benchmarkRate) + ' per unit selected CGHS reference' +
@@ -431,7 +432,7 @@ els.drop.addEventListener('dragleave', () => els.drop.classList.remove('drag-ove
 els.drop.addEventListener('drop', (event) => {
   event.preventDefault();
   els.drop.classList.remove('drag-over');
-  processFile(event.dataTransfer.files?.[0]);
+  processFile(event.dataTransfer?.files?.[0]);
 });
 els.parse.addEventListener('click', () => {
   const rows = parseBillText(els.text.value);
@@ -519,7 +520,7 @@ $('#cityTier').addEventListener('change', () => {
     ? '<span class="warning-symbol">i</span><span><strong>Tier II rates are not loaded yet.</strong> Do not substitute Tier I or Tier III rates.</span>'
     : '<span class="warning-symbol">i</span><span><strong>Reference coverage is limited.</strong> Tier II rates and most procedures are not yet included. Unmatched entries are not treated as compliant or non-compliant.</span>';
 });
-$('#year').textContent = new Date().getFullYear();
+$('#year').textContent = String(new Date().getFullYear());
 renderRows();
 window.addEventListener('pagehide', () => {
   state.tesseractWorker?.terminate?.();
