@@ -156,7 +156,9 @@ function renderRows() {
   } else {
     els.table.innerHTML = state.rows.map((row) =>
       '<tr data-id="' + escapeHtml(row.id) + '">' +
-      '<td><input aria-label="Item or service" data-field="description" value="' + escapeHtml(row.description) + '" placeholder="e.g. Complete blood count" /></td>' +
+      '<td><div class="line-description-wrap">' +
+      (row.serialNumber != null && row.serialNumber !== '' ? '<span class="line-serial">Sr. No. ' + escapeHtml(row.serialNumber) + '</span>' : '') +
+      '<input aria-label="Item or service" data-field="description" value="' + escapeHtml(row.description) + '" placeholder="e.g. Complete blood count" /></div></td>' +
       '<td><input aria-label="Quantity" data-field="quantity" inputmode="decimal" type="number" min="0.01" step="0.01" value="' + escapeHtml(row.quantity) + '" /></td>' +
       '<td><input aria-label="Billed total" data-field="total" inputmode="decimal" type="number" min="0" step="0.01" value="' + escapeHtml(row.total) + '" placeholder="0.00" /></td>' +
       '<td><input aria-label="Date" data-field="date" type="text" value="' + escapeHtml(row.date || '') + '" placeholder="DD/MM/YYYY" /></td>' +
@@ -271,7 +273,9 @@ function renderResults(audit) {
         escapeHtml(benchmark.page?.[audit.context.cityTier] ?? '—') + '.</p>' : '';
     return '<article class="finding"><span class="finding-icon ' + (alert ? 'alert' : good ? 'good' : 'info') + '">' +
       (icons[entry.flags[0]?.type] || 'i') + '</span><div class="finding-content">' +
-      '<h4>' + escapeHtml(entry.row.description) + '</h4>' +
+      '<h4>' + (entry.row.serialNumber != null && entry.row.serialNumber !== ''
+        ? '<span class="finding-serial">Sr. No. ' + escapeHtml(entry.row.serialNumber) + '</span>' : '') +
+        escapeHtml(entry.row.description) + '</h4>' +
       '<div class="finding-billed-price"><span>HOSPITAL BILLED</span><strong>' + money(entry.row.total) + '</strong></div>' +
       conclusion +
       '<div class="finding-question"><span class="finding-section-label">QUESTION TO ASK</span><p>' +
@@ -344,14 +348,14 @@ function loadSample() {
 }
 function downloadCsv() {
   if (!state.audit) return;
-  const rows = [['Description','Quantity','Billed total INR','Bill date','Reference candidate / confirmed match','Reference code','Match confidence %','Match status','Flags']];
+  const rows = [['Bill serial no.','Description','Quantity','Billed total INR','Bill date','Reference candidate / confirmed match','Reference code','Match confidence %','Match status','Flags']];
   for (const entry of state.audit.items) {
     const matchStatus = entry.match.userConfirmed ? 'User confirmed'
       : entry.match.matchLevel === 'matched' ? 'Automatic strong match'
       : entry.match.matchLevel === 'possible' ? 'Possible — unconfirmed'
       : entry.match.qualifierMismatch ? 'Qualifier conflict — not compared'
       : 'No close match';
-    rows.push([entry.row.description,entry.row.quantity,entry.row.total,entry.row.date,
+    rows.push([entry.row.serialNumber ?? '',entry.row.description,entry.row.quantity,entry.row.total,entry.row.date,
       entry.match.item?.name || '',entry.match.item?.code || '',Math.round(entry.match.score * 100),matchStatus,
       entry.flags.map((flag) => flag.title).join('; ')]);
   }
