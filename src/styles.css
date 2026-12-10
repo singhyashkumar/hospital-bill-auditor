@@ -2651,3 +2651,34 @@ body {
 .finding-conclusion.is-informational > strong {
   color: #285c70;
 }
+
+
+/* Preserve original bill serials as visible traceability labels. */
+.line-description-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.line-table .line-description-wrap input {
+  flex: 1;
+  min-width: 0;
+}
+.line-serial,
+.finding-serial {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 5px 7px;
+  border-radius: 7px;
+  background: #edf5f0;
+  color: #52756a;
+  font-size: 10px;
+  line-height: 1.2;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.finding-serial {
+  font-size: 9px;
+  letter-spacing: .1px;
+}
