@@ -128,7 +128,7 @@ test('inpatient consultation is text-matched but not price-compared without ward
   assert.equal(getApplicableRate(item,validCghs),null);
   const audit=analyzeBill([{description:'Consultation for Inpatients',quantity:1,total:500}],validCghs,BENCHMARKS);
   assert.match(audit.items[0].flags[0].title,/Ward applicability not modelled/);
-  assert.ok(buildQuestions(audit).some((question)=>/ward-specific tariff/.test(question)));
+  assert.ok(buildQuestions(audit).some((question)=>/ward entitlement/.test(question)));
 });
 test('unmatched bill entries generate a practical tariff-evidence question',()=>{
   const audit=analyzeBill([{description:'Disposable syringe',quantity:1,total:60}],validCghs,BENCHMARKS);
