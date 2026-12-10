@@ -133,7 +133,7 @@ test('inpatient consultation is text-matched but not price-compared without ward
 test('unmatched bill entries generate a practical tariff-evidence question',()=>{
   const audit=analyzeBill([{description:'Disposable syringe',quantity:1,total:60}],validCghs,BENCHMARKS);
   assert.ok(audit.items[0].flags.some((flag)=>flag.type==='unmatched'));
-  assert.ok(buildQuestions(audit).some((question)=>/exact service\\/item code/.test(question)));
+  assert.ok(buildQuestions(audit).some((question)=>question.includes('exact service/item code')));
 });
 test('matched but non-applicable scheme entries generate a clarification question',()=>{
   const audit=analyzeBill([{description:'OPD consultation',quantity:1,total:500}],{...validCghs,billContext:'pmjay'},BENCHMARKS);
