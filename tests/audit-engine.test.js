@@ -104,3 +104,38 @@ test('unknown city and accreditation do not silently fall back to another rate',
   assert.equal(getApplicableRate(item, { ...validCghs, cityTier:'unknown' }), null);
   assert.equal(getApplicableRate(item, { ...validCghs, accreditation:'unknown' }), null);
 });
+
+
+test('expanded dataset contains 129 traceable entries and corrected Tier III pages',()=>{
+  assert.equal(BENCHMARKS.length,129);
+  assert.equal(BENCHMARKS.find((item)=>item.code==='CN001').page.Z,215);
+  assert.equal(BENCHMARKS.find((item)=>item.code==='LB126').page.X,12);
+  assert.equal(BENCHMARKS.find((item)=>item.code==='LB126').page.Z,219);
+});
+test('common new aliases map to the intended laboratory items',()=>{
+  assert.equal(findBestMatch('HbA1c',BENCHMARKS).item.code,'LB122');
+  assert.equal(findBestMatch('KFT',BENCHMARKS).item.code,'LB123');
+  assert.equal(findBestMatch('SGPT',BENCHMARKS).item.code,'LB086');
+  assert.equal(findBestMatch('lipid profile',BENCHMARKS).item.code,'LB125');
+});
+test('expanded reference values resolve separately for Tier I and Tier III',()=>{
+  const item=BENCHMARKS.find((row)=>row.code==='LB122');
+  assert.equal(getApplicableRate(item,validCghs),300);
+  assert.equal(getApplicableRate(item,{...validCghs,cityTier:'Z'}),240);
+});
+test('inpatient consultation is text-matched but not price-compared without ward applicability',()=>{
+  const item=BENCHMARKS.find((row)=>row.code==='CN002');
+  assert.equal(getApplicableRate(item,validCghs),null);
+  const audit=analyzeBill([{description:'Consultation for Inpatients',quantity:1,total:500}],validCghs,BENCHMARKS);
+  assert.match(audit.items[0].flags[0].title,/Ward applicability not modelled/);
+  assert.ok(buildQuestions(audit).some((question)=>/ward-specific tariff/.test(question)));
+});
+test('unmatched bill entries generate a practical tariff-evidence question',()=>{
+  const audit=analyzeBill([{description:'Disposable syringe',quantity:1,total:60}],validCghs,BENCHMARKS);
+  assert.ok(audit.items[0].flags.some((flag)=>flag.type==='unmatched'));
+  assert.ok(buildQuestions(audit).some((question)=>/exact service\\/item code/.test(question)));
+});
+test('matched but non-applicable scheme entries generate a clarification question',()=>{
+  const audit=analyzeBill([{description:'OPD consultation',quantity:1,total:500}],{...validCghs,billContext:'pmjay'},BENCHMARKS);
+  assert.ok(buildQuestions(audit).some((question)=>/which scheme/.test(question)));
+});
