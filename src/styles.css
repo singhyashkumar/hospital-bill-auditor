@@ -2682,3 +2682,36 @@ body {
   font-size: 9px;
   letter-spacing: .1px;
 }
+
+
+/* Make bill serial numbers visible without the redundant "Sr. No." label. */
+.line-serial,
+.finding-serial {
+  min-width: 34px;
+  height: 34px;
+  justify-content: center;
+  padding: 0 7px;
+  border: 1px solid #c9ddd2;
+  border-radius: 9px;
+  background: #e8f2ec;
+  color: #174d42;
+  font-size: 14px;
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: 0;
+  text-align: center;
+}
+.finding-serial {
+  min-width: 32px;
+  height: 32px;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+@media (max-width: 600px) {
+  .line-serial,
+  .finding-serial {
+    min-width: 30px;
+    height: 30px;
+    font-size: 13px;
+  }
+}
