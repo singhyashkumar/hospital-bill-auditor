@@ -240,15 +240,23 @@ function renderResults(audit) {
           '<small>The bill and reference use different fasting, post-prandial, random or timed wording. BillCheck has not compared their prices.</small>' +
           '</div>'
       : priceFlag
-        ? '<div class="finding-conclusion ' + (priceFlag.type === 'above-rate' ? 'is-above' : 'is-within') + '">' +
-          '<span class="finding-section-label">REVIEW CONCLUSION</span>' +
+        ? '<div class="finding-conclusion ' + (priceFlag.type === 'above-rate'
+            ? (audit.context.billContext === 'informational' ? 'is-informational' : 'is-above')
+            : 'is-within') + '">' +
+          '<span class="finding-section-label">' +
+          (audit.context.billContext === 'informational' ? 'INFORMATIONAL CGHS COMPARISON' : 'REVIEW CONCLUSION') +
+          '</span>' +
           '<strong>' + (priceFlag.type === 'above-rate'
-            ? money(priceFlag.difference) + ' above the selected reference (total difference)'
+            ? money(priceFlag.difference) + (audit.context.billContext === 'informational'
+              ? ' higher than CGHS reference (informational only)'
+              : ' above the selected reference (total difference)')
             : 'At or below the selected reference') + '</strong>' +
           '<span class="finding-reference-line">Selected CGHS reference: <b>' + money(priceFlag.expectedTotal) +
           '</b> total · ' + money(priceFlag.benchmarkRate) + ' per unit</span>' +
           unitComparison +
-          '<small>This is a reference comparison, not proof of an incorrect charge or a universal private-hospital price cap.</small>' +
+          '<small>' + (audit.context.billContext === 'informational'
+            ? 'This CGHS amount is an informational comparison only. It is not a private-hospital tariff or proof of overcharging.'
+            : 'This is a reference comparison, not proof of an incorrect charge or a universal private-hospital price cap.') + '</small>' +
           '</div>'
         : '<div class="finding-conclusion is-unavailable">' +
           '<span class="finding-section-label">REVIEW CONCLUSION</span>' +
