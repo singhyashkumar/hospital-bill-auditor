@@ -79,11 +79,22 @@ export interface AuditReport {
   context: AuditContext;
 }
 
+export interface TesseractRecognition {
+  data: {
+    text?: string | null;
+  };
+}
+
+export interface TesseractWorker {
+  recognize(source: HTMLCanvasElement): Promise<TesseractRecognition>;
+  terminate?: () => Promise<unknown>;
+}
+
 export interface AppState {
   rows: BillRow[];
   audit: AuditReport | null;
   confirmedMatches: Record<string, string>;
-  tesseractWorker: any;
+  tesseractWorker: TesseractWorker | null;
   processingToken: number;
   progressCallback: (percent: number) => void;
 }
