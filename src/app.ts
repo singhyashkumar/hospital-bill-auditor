@@ -1,22 +1,59 @@
 import { BENCHMARKS, DATASET_META } from './benchmark-data.js';
 import { analyzeBill, buildLetter, buildQuestions } from './audit-engine.js';
 import { parseBillText } from './bill-parser.js';
-import type { AppState, AuditContext, AuditReport, BillRow } from './types.js';
+import type { AppState, AuditContext, AuditFlagType, AuditReport, BillRow, TesseractWorker } from './types.js';
 
-// The existing page uses selector-based DOM access; keep those interactions unchanged.
-const $ = (selector: string): any => document.querySelector(selector);
+// Preserve the existing selector-based UI while checking that expected markup exists.
+const $ = <T extends HTMLElement = HTMLElement>(selector: string): T => {
+  const element = document.querySelector<HTMLElement>(selector);
+  if (!element) throw new Error('Required page element not found: ' + selector);
+  return element as T;
+};
 const state: AppState = { rows: [], audit: null, confirmedMatches: {}, tesseractWorker: null, processingToken: 0, progressCallback: () => {} };
-const els: Record<string, any> = {
-  file: $('#billFile'), drop: $('#dropZone'), status: $('#fileStatus'),
-  progress: $('#progressWrap'), progressBar: $('#progressBar'), progressText: $('#progressText'),
-  text: $('#extractedText'), parse: $('#parseText'), message: $('#parseMessage'),
-  table: $('#lineItems'), count: $('#lineCount'), validation: $('#validationMessage'),
-  results: $('#results'), summary: $('#summaryCards'), findings: $('#findingsList'),
-  questions: $('#questionsSheet'), letter: $('#letterOutput'), toast: $('#toast'),
+const els = {
+  file: $('#billFile') as HTMLInputElement,
+  drop: $('#dropZone'),
+  status: $('#fileStatus'),
+  progress: $('#progressWrap'),
+  progressBar: $('#progressBar'),
+  progressText: $('#progressText'),
+  text: $('#extractedText') as HTMLTextAreaElement,
+  parse: $('#parseText') as HTMLButtonElement,
+  message: $('#parseMessage'),
+  table: $('#lineItems') as HTMLTableSectionElement,
+  count: $('#lineCount'),
+  validation: $('#validationMessage'),
+  results: $('#results'),
+  summary: $('#summaryCards'),
+  findings: $('#findingsList'),
+  questions: $('#questionsSheet'),
+  letter: $('#letterOutput'),
+  toast: $('#toast'),
 };
 
+interface TesseractModule {
+  createWorker(language: string, oem: number, options: {
+    logger: (message: { status: string; progress?: number }) => void;
+  }): Promise<TesseractWorker>;
+}
+interface PdfViewport { width: number; height: number; }
+interface PdfPage {
+  getTextContent(): Promise<{ items: Array<{ str: string; hasEOL?: boolean }> }>;
+  getViewport(options: { scale: number }): PdfViewport;
+  render(options: { canvasContext: CanvasRenderingContext2D; viewport: PdfViewport }): { promise: Promise<unknown> };
+}
+interface PdfDocument {
+  numPages: number;
+  getPage(pageNumber: number): Promise<PdfPage>;
+  destroy(): Promise<void>;
+}
+interface PdfJsModule {
+  GlobalWorkerOptions: { workerSrc: string };
+  getDocument(options: { data: ArrayBuffer }): { promise: Promise<PdfDocument> };
+}
 function escapeHtml(value: unknown = ''): string {
-  return String(value).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const entities: Record<string, string> = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
+  return String(value).replace(/[&<>"']/g, (character) => entities[character]);
 }
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 function showToast(message: string): void {
@@ -25,19 +62,19 @@ function showToast(message: string): void {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2800);
 }
-function setFileStatus(message, ok = false) {
+function setFileStatus(message: string, ok = false): void {
   els.status.innerHTML = '<span class="status-dot ' + (ok ? 'ok' : '') + '"></span><span>' + escapeHtml(message) + '</span>';
 }
-function setProgress(percent, message) {
+function setProgress(percent: number, message: string): void {
   els.progress.hidden = false;
   els.progressBar.style.width = Math.max(0, Math.min(100, percent)) + '%';
   els.progressText.textContent = message;
 }
-function hideProgress() { els.progress.hidden = true; }
+function hideProgress(): void { els.progress.hidden = true; }
 
-async function loadScript(src: string, globalName: string): Promise<any> {
-  const globals = window as unknown as Record<string, any>;
-  if (globals[globalName]) return globals[globalName];
+async function loadScript<T>(src: string, globalName: string): Promise<T> {
+  const globals = window as unknown as Record<string, unknown>;
+  if (globals[globalName]) return globals[globalName] as T;
   await new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = src;
@@ -47,11 +84,11 @@ async function loadScript(src: string, globalName: string): Promise<any> {
     document.head.append(script);
   });
   if (!globals[globalName]) throw new Error('The document-reading library loaded, but its browser API was not found.');
-  return globals[globalName];
+  return globals[globalName] as T;
 }
-async function getTesseractWorker(): Promise<any> {
+async function getTesseractWorker(): Promise<TesseractWorker> {
   if (state.tesseractWorker) return state.tesseractWorker;
-  const tesseract = await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js', 'Tesseract');
+  const tesseract = await loadScript<TesseractModule>('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js', 'Tesseract');
   state.tesseractWorker = await tesseract.createWorker('eng', 1, {
     logger: (message) => {
       if (message.status === 'recognizing text') state.progressCallback(Math.round((message.progress || 0) * 100));
@@ -72,6 +109,7 @@ async function readImage(file: File, token: number): Promise<string> {
   canvas.width = Math.round(image.width * scale);
   canvas.height = Math.round(image.height * scale);
   const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) throw new Error('This browser could not prepare the image for text recognition.');
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
   image.close?.();
   return ocrCanvas(canvas, (percent) => {
@@ -79,13 +117,13 @@ async function readImage(file: File, token: number): Promise<string> {
   });
 }
 async function readPdf(file: File, token: number): Promise<string> {
-  // @ts-ignore PDF.js is loaded from its public CDN at runtime.
-  const pdfjs = await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs');
+  // @ts-expect-error PDF.js is loaded from its public CDN at runtime, not a local package.
+  const pdfjs = await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs') as unknown as PdfJsModule;
   pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs';
   const bytes = await file.arrayBuffer();
   const pdf = await pdfjs.getDocument({ data: bytes }).promise;
   const pages = Math.min(pdf.numPages, 8);
-  const output = [];
+  const output: string[] = [];
   try {
     for (let pageNo = 1; pageNo <= pages; pageNo++) {
       if (token !== state.processingToken) return '';
@@ -99,7 +137,9 @@ async function readPdf(file: File, token: number): Promise<string> {
         const canvas = document.createElement('canvas');
         canvas.width = Math.ceil(viewport.width);
         canvas.height = Math.ceil(viewport.height);
-        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+        const canvasContext = canvas.getContext('2d');
+        if (!canvasContext) throw new Error('This browser could not prepare the PDF page for text recognition.');
+        await page.render({ canvasContext, viewport }).promise;
         pageText = await ocrCanvas(canvas, (percent) => {
           if (token === state.processingToken) {
             setProgress(((pageNo - 1) / pages * 100) + percent / pages, 'OCR page ' + pageNo + ' of ' + pages + '… ' + percent + '%');
@@ -118,7 +158,7 @@ async function processFile(file?: File | null): Promise<void> {
   if (!file) return;
   const token = ++state.processingToken;
   const extension = (file.name.split('.').pop() || '').toLowerCase();
-  const fallbackTypes = { pdf:'application/pdf', jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', webp:'image/webp' };
+  const fallbackTypes: Record<string, string> = { pdf:'application/pdf', jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', webp:'image/webp' };
   const type = file.type || fallbackTypes[extension] || '';
   if (!['application/pdf','image/jpeg','image/png','image/webp'].includes(type)) {
     setFileStatus('Unsupported file type. Use a PDF, JPG, PNG or WebP image.');
@@ -144,9 +184,10 @@ async function processFile(file?: File | null): Promise<void> {
   } catch (error) {
     if (token !== state.processingToken) return;
     console.error(error);
-    setFileStatus(error.message || 'Could not read this file.');
+    const message = error instanceof Error ? error.message : 'Could not read this file.';
+    setFileStatus(message);
     setProgress(0, 'Extraction failed. Check the file and connection, then try again.');
-    showToast(error.message || 'File reading failed.');
+    showToast(message);
   }
 }
 function newId(): string { return 'line-' + Date.now() + '-' + Math.random().toString(16).slice(2, 7); }
@@ -155,7 +196,7 @@ function addRow(row: Partial<BillRow> = {}): void {
   state.rows.push({ id:newId(), description:'', quantity:1, total:'', date:'', ...row });
   renderRows();
 }
-function renderRows() {
+function renderRows(): void {
   if (!state.rows.length) {
     els.table.innerHTML = '<tr class="empty-row"><td colspan="5">No entries yet. Upload a bill or add a line manually.</td></tr>';
   } else {
@@ -172,14 +213,14 @@ function renderRows() {
   }
   els.count.textContent = state.rows.length + ' line item' + (state.rows.length === 1 ? '' : 's');
 }
-function syncLetter() {
+function syncLetter(): void {
   const questions = state.audit ? buildQuestions(state.audit) : [];
   const list = questions.length ? questions.map((q) => '<li>' + escapeHtml(q) + '</li>').join('')
     : '<li>No automated questions were triggered. You can still request an explanation of any unclear item.</li>';
   els.questions.innerHTML = '<h4>Questions to ask</h4><ul>' + list + '</ul>';
   els.letter.textContent = buildLetter({
-    hospitalName: $('#hospitalName').value,
-    billNumber: $('#billNumber').value,
+    hospitalName: $<HTMLInputElement>('#hospitalName').value,
+    billNumber: $<HTMLInputElement>('#billNumber').value,
     questions,
   });
 }
@@ -200,7 +241,7 @@ function renderResults(audit: AuditReport): void {
   ).join('');
   $('#resultsSummary').textContent = summary.lineCount + ' entries reviewed · ' + money(summary.billTotal) +
     ' total across entered lines. This report is a prompt for verification, not a verdict.';
-  const icons = { 'above-rate':'₹', repeat:'↻', 'package-overlap':'⊕', 'possible-match':'?', 'qualifier-conflict':'!', 'no-rate':'—', unmatched:'⌕', context:'i', 'rate-ok':'✓' };
+  const icons: Record<AuditFlagType, string> = { 'above-rate':'₹', repeat:'↻', 'package-overlap':'⊕', 'possible-match':'?', 'qualifier-conflict':'!', 'no-rate':'—', unmatched:'⌕', context:'i', 'rate-ok':'✓' };
   els.findings.innerHTML = audit.items.map((entry) => {
     const benchmark = entry.match.matchLevel === 'matched' ? entry.match.item : null;
     const alert = entry.flags.some((flag) => flag.level === 'alert');
@@ -220,7 +261,8 @@ function renderResults(audit: AuditReport): void {
     const questionText = questions.length
       ? questions.join(' ')
       : 'Please confirm that this service was provided, the quantity is correct and the billed amount follows the applicable tariff.';
-    const pendingMatch = entry.match.matchLevel === 'possible';
+    const pendingItem = entry.match.matchLevel === 'possible' ? entry.match.item : null;
+    const pendingMatch = pendingItem !== null;
     const qualifierConflict = Boolean(entry.match.qualifierMismatch);
     const billedUnitRate = entry.row.quantity > 0 ? Number(entry.row.total) / entry.row.quantity : Number(entry.row.total);
     const unitComparison = priceFlag
@@ -232,11 +274,11 @@ function renderResults(audit: AuditReport): void {
       ? '<div class="finding-conclusion is-pending">' +
         '<span class="finding-section-label">REVIEW CONCLUSION</span>' +
         '<strong>Possible match: please confirm</strong>' +
-        '<span class="finding-reference-line">Closest reference: <b>' + escapeHtml(entry.match.item.name) +
+        '<span class="finding-reference-line">Closest reference: <b>' + escapeHtml(pendingItem?.name ?? 'the selected reference') +
         '</b> · ' + Math.round(entry.match.score * 100) + '% text match</span>' +
         '<small>No price comparison has been made. Confirm only if this is the same service shown on the bill.</small>' +
         '<button type="button" class="button button-primary button-small finding-match-confirm" data-confirm-match="' +
-        escapeHtml(entry.row.id) + '" data-match-code="' + escapeHtml(entry.match.item.code) +
+        escapeHtml(entry.row.id) + '" data-match-code="' + escapeHtml(pendingItem?.code ?? '') +
         '">Yes, same service — compare</button></div>'
       : qualifierConflict
         ? '<div class="finding-conclusion is-conflict">' +
@@ -294,20 +336,20 @@ function renderResults(audit: AuditReport): void {
 }
 function getAuditContext(): AuditContext {
   return {
-    cityTier: $('#cityTier').value as AuditContext['cityTier'],
-    accreditation: $('#accreditation').value as AuditContext['accreditation'],
-    billContext: $('#billContext').value as AuditContext['billContext'],
-    treatmentDate: $('#treatmentDate').value,
-    eligibleBeneficiary: $('#eligibleBeneficiary').value,
-    empanelledHospital: $('#empanelledHospital').value,
+    cityTier: $<HTMLSelectElement>('#cityTier').value as AuditContext['cityTier'],
+    accreditation: $<HTMLSelectElement>('#accreditation').value as AuditContext['accreditation'],
+    billContext: $<HTMLSelectElement>('#billContext').value as AuditContext['billContext'],
+    treatmentDate: $<HTMLInputElement>('#treatmentDate').value,
+    eligibleBeneficiary: $<HTMLSelectElement>('#eligibleBeneficiary').value,
+    empanelledHospital: $<HTMLSelectElement>('#empanelledHospital').value,
   };
 }
-function runAudit() {
-  const validation = [];
+function runAudit(): void {
+  const validation: string[] = [];
   if (!state.rows.length) validation.push('Add at least one bill entry.');
-  if (!$('#cityTier').value) validation.push('Select a hospital city category or choose Not sure.');
-  if (!$('#accreditation').value) validation.push('Select hospital accreditation/type or choose Not sure.');
-  if (!$('#treatmentDate').value) validation.push('Select the treatment or discharge date.');
+  if (!$<HTMLSelectElement>('#cityTier').value) validation.push('Select a hospital city category or choose Not sure.');
+  if (!$<HTMLSelectElement>('#accreditation').value) validation.push('Select hospital accreditation/type or choose Not sure.');
+  if (!$<HTMLInputElement>('#treatmentDate').value) validation.push('Select the treatment or discharge date.');
   if (state.rows.some((row) => !String(row.description || '').trim() || !(Number(row.quantity) > 0) || !(Number(row.total) > 0))) {
     validation.push('Every row needs a description, quantity above zero and billed total greater than zero.');
   }
@@ -321,18 +363,18 @@ function runAudit() {
   state.audit = analyzeBill(state.rows, context, BENCHMARKS, state.confirmedMatches);
   renderResults(state.audit);
 }
-function loadSample() {
+function loadSample(): void {
   state.confirmedMatches = {};
   state.processingToken++;
   els.file.value = '';
   hideProgress();
   setFileStatus('Fictional demo bill loaded.');
-  $('#cityTier').value = 'X';
-  $('#accreditation').value = 'nabh';
-  $('#billContext').value = 'cghs';
-  $('#treatmentDate').value = '2026-11-18';
-  $('#eligibleBeneficiary').value = 'yes';
-  $('#empanelledHospital').value = 'yes';
+  $<HTMLSelectElement>('#cityTier').value = 'X';
+  $<HTMLSelectElement>('#accreditation').value = 'nabh';
+  $<HTMLSelectElement>('#billContext').value = 'cghs';
+  $<HTMLInputElement>('#treatmentDate').value = '2026-11-18';
+  $<HTMLSelectElement>('#eligibleBeneficiary').value = 'yes';
+  $<HTMLSelectElement>('#empanelledHospital').value = 'yes';
   $('#cghsFields').hidden = false;
   state.rows = [
     { id:newId(), description:'OPD consultation', quantity:1, total:500, date:'18/11/2026' },
@@ -351,7 +393,7 @@ function loadSample() {
   showToast('Fictional sample loaded. Run the review to see how flags work.');
   $('#auditor').scrollIntoView({ behavior:'smooth' });
 }
-function downloadCsv() {
+function downloadCsv(): void {
   if (!state.audit) return;
   const rows: unknown[][] = [['Bill serial no.','Description','Quantity','Billed total INR','Bill date','Reference candidate / confirmed match','Reference code','Match confidence %','Match status','Flags']];
   for (const entry of state.audit.items) {
@@ -364,7 +406,7 @@ function downloadCsv() {
       entry.match.item?.name || '',entry.match.item?.code || '',Math.round(entry.match.score * 100),matchStatus,
       entry.flags.map((flag) => flag.title).join('; ')]);
   }
-  const safeCell = (cell) => {
+  const safeCell = (cell: unknown): string => {
     const value = String(cell ?? '');
     const safe = /^[\s\u0000-\u001f]*[=+@-]/.test(value) ? "'" + value : value;
     return '"' + safe.replace(/"/g, '""') + '"';
@@ -379,9 +421,10 @@ function downloadCsv() {
 }
 
 els.file.addEventListener('change', (event) => {
-  const file = event.target.files?.[0];
+  const input = event.currentTarget as HTMLInputElement;
+  const file = input.files?.[0];
   processFile(file);
-  event.target.value = '';
+  input.value = '';
 });
 els.drop.addEventListener('dragover', (event) => { event.preventDefault(); els.drop.classList.add('drag-over'); });
 els.drop.addEventListener('dragleave', () => els.drop.classList.remove('drag-over'));
@@ -405,16 +448,24 @@ els.parse.addEventListener('click', () => {
   showToast('Draft line items created. Check every amount before review.');
 });
 els.table.addEventListener('input', (event) => {
-  const input = event.target.closest('input[data-field]');
+  if (!(event.target instanceof Element)) return;
+  const input = event.target.closest<HTMLInputElement>('input[data-field]');
   if (!input) return;
   const row = state.rows.find((item) => item.id === input.closest('tr')?.dataset.id);
-  if (row) row[input.dataset.field] = input.value;
+  if (row) {
+    const field = input.dataset.field;
+    if (field === 'description') row.description = input.value;
+    else if (field === 'quantity') row.quantity = input.value;
+    else if (field === 'total') row.total = input.value;
+    else if (field === 'date') row.date = input.value;
+  }
   state.confirmedMatches = {};
   state.audit = null;
   els.results.hidden = true;
 });
 els.table.addEventListener('click', (event) => {
-  const button = event.target.closest('button[data-remove]');
+  if (!(event.target instanceof Element)) return;
+  const button = event.target.closest<HTMLButtonElement>('button[data-remove]');
   if (!button) return;
   state.rows = state.rows.filter((row) => row.id !== button.dataset.remove);
   state.confirmedMatches = {};
@@ -425,10 +476,12 @@ els.table.addEventListener('click', (event) => {
 $('#addLine').addEventListener('click', () => { state.audit = null; els.results.hidden = true; addRow(); });
 $('#runAudit').addEventListener('click', runAudit);
 els.findings.addEventListener('click', (event) => {
-  const button = event.target.closest('button[data-confirm-match]');
+  if (!(event.target instanceof Element)) return;
+  const button = event.target.closest<HTMLButtonElement>('button[data-confirm-match]');
   if (!button || !state.audit) return;
   const rowId = button.dataset.confirmMatch;
   const code = button.dataset.matchCode;
+  if (!rowId || !code) return;
   const entry = state.audit.items.find((item) => item.row.id === rowId);
   if (!entry || entry.match.matchLevel !== 'possible' || entry.match.item?.code !== code) return;
   state.confirmedMatches[rowId] = code;
@@ -442,7 +495,7 @@ $('#downloadCsv').addEventListener('click', downloadCsv);
 $('#copyLetter').addEventListener('click', async () => {
   syncLetter();
   try {
-    await navigator.clipboard.writeText(els.letter.textContent);
+    await navigator.clipboard.writeText(els.letter.textContent ?? '');
     showToast('Draft letter copied.');
   } catch {
     showToast('Clipboard access is unavailable. Select and copy the letter manually.');
@@ -453,7 +506,7 @@ $('#billNumber').addEventListener('input', syncLetter);
 $('#billContext').addEventListener('change', () => {
   state.audit = null;
   els.results.hidden = true;
-  $('#cghsFields').hidden = $('#billContext').value !== 'cghs';
+  $('#cghsFields').hidden = $<HTMLSelectElement>('#billContext').value !== 'cghs';
 });
 ['accreditation','treatmentDate','eligibleBeneficiary','empanelledHospital'].forEach((id) => {
   $('#' + id).addEventListener('change', () => { state.audit = null; els.results.hidden = true; });
@@ -461,7 +514,7 @@ $('#billContext').addEventListener('change', () => {
 $('#cityTier').addEventListener('change', () => {
   state.audit = null;
   els.results.hidden = true;
-  const tier = $('#cityTier').value;
+  const tier = $<HTMLSelectElement>('#cityTier').value;
   $('#tierWarning').innerHTML = tier === 'Y'
     ? '<span class="warning-symbol">i</span><span><strong>Tier II rates are not loaded yet.</strong> Do not substitute Tier I or Tier III rates.</span>'
     : '<span class="warning-symbol">i</span><span><strong>Reference coverage is limited.</strong> Tier II rates and most procedures are not yet included. Unmatched entries are not treated as compliant or non-compliant.</span>';
