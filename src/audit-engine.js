@@ -36,6 +36,7 @@ export function findBestMatch(description, benchmarks) {
   return best;
 }
 export function getApplicableRate(item, context) {
+  if (item.compareDisabled) return null;
   if (context.billContext === 'pmjay') return null;
   if (!context.treatmentDate || context.treatmentDate < '2025-10-13') return null;
   if (context.billContext === 'cghs' &&
@@ -69,7 +70,10 @@ export function analyzeBill(rows, context, benchmarks) {
       if (benchmarkRate === null) {
         let title = 'No applicable reference rate loaded';
         let detail = 'This item or selected city tier is not covered by the starter dataset. Absence of a reference is not evidence that the charge is correct or incorrect.';
-        if (context.billContext === 'pmjay') {
+        if (match.item.compareDisabled) {
+          title = 'Ward applicability not modelled';
+          detail = 'This inpatient consultation row is retained for text matching, but the prototype does not capture ward entitlement and therefore does not compare its price. Ask the hospital for the applicable ward-specific tariff.';
+        } else if (context.billContext === 'pmjay') {
           detail = 'The current starter dataset contains selected CGHS entries only. No AB-PMJAY package-rate comparison is available.';
         } else if (!context.treatmentDate || context.treatmentDate < '2025-10-13') {
           title = 'Treatment date is outside this source version';
