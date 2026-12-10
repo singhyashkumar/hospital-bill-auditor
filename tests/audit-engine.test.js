@@ -1,0 +1,106 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { BENCHMARKS } from '../src/benchmark-data.js';
+import { analyzeBill, buildLetter, buildQuestions, findBestMatch, getApplicableRate, normalizeText } from '../src/audit-engine.js';
+import { parseBillText } from '../src/bill-parser.js';
+
+const validCghs = { cityTier:'X', accreditation:'nabh', billContext:'cghs', treatmentDate:'2026-11-18', eligibleBeneficiary:'yes', empanelledHospital:'yes' };
+
+test('normalization handles case, punctuation and spaces', () => {
+  assert.equal(normalizeText('  CBC / Complete-Blood Count '), 'cbc complete blood count');
+});
+test('exact source alias matches with full score', () => {
+  assert.equal(findBestMatch('OPD consultation', BENCHMARKS).score, 1);
+});
+test('fuzzy matcher ranks common OCR wording variants above unrelated items', () => {
+  const likely = findBestMatch('Total leukocyte count TLC', BENCHMARKS);
+  const unrelated = findBestMatch('Hospital room rent', BENCHMARKS);
+  assert.ok(likely.score > unrelated.score);
+  assert.equal(likely.item.code, 'LB008');
+});
+test('Tier I NABH consultation rate is source-listed amount', () => {
+  const item = BENCHMARKS.find((row) => row.code === 'CN001');
+  assert.equal(getApplicableRate(item, validCghs), 350);
+});
+test('Tier III laboratory rate is separate and Tier II is intentionally missing', () => {
+  const item = BENCHMARKS.find((row) => row.code === 'LB001');
+  assert.equal(getApplicableRate(item, { ...validCghs, cityTier:'Z' }), 80);
+  assert.equal(getApplicableRate(item, { ...validCghs, cityTier:'Y' }), null);
+});
+test('CGHS rate difference is a flag, not a verdict', () => {
+  const audit = analyzeBill([{ description:'OPD consultation', quantity:1, total:500 }], validCghs, BENCHMARKS);
+  const flag = audit.items[0].flags.find((entry) => entry.type === 'above-rate');
+  assert.ok(flag);
+  assert.equal(flag.benchmarkRate, 350);
+  assert.match(flag.title, /Above the selected CGHS reference/);
+  assert.doesNotMatch(flag.title, /fraud|illegal|overcharged/i);
+});
+test('private/self-pay context adds informational-only warning', () => {
+  const audit = analyzeBill([{ description:'OPD consultation', quantity:1, total:500 }], { ...validCghs, billContext:'informational' }, BENCHMARKS);
+  assert.ok(audit.items[0].flags.some((entry) => entry.type === 'context'));
+});
+test('identical descriptions are flagged as possible repeats, not definite duplicate billing', () => {
+  const audit = analyzeBill([
+    { description:'Urine routine', quantity:1, total:100 },
+    { description:'Urine routine', quantity:1, total:100 },
+  ], validCghs, BENCHMARKS);
+  assert.ok(audit.items.every((item) => item.flags.some((entry) => entry.type === 'repeat')));
+});
+test('CBC component overlap is raised only in CGHS context', () => {
+  const rows = [
+    { description:'CBC', quantity:1, total:300, date:'18/11/2026' },
+    { description:'Haemoglobin', quantity:1, total:50, date:'18/11/2026' },
+  ];
+  const cghs = analyzeBill(rows, validCghs, BENCHMARKS);
+  const privateBill = analyzeBill(rows, { ...validCghs, billContext:'informational' }, BENCHMARKS);
+  assert.ok(cghs.items[1].flags.some((entry) => entry.type === 'package-overlap'));
+  assert.ok(!privateBill.items[1].flags.some((entry) => entry.type === 'package-overlap'));
+});
+test('PM-JAY does not reuse CGHS as a substitute dataset', () => {
+  const audit = analyzeBill([{ description:'OPD consultation', quantity:1, total:500 }], { ...validCghs, billContext:'pmjay' }, BENCHMARKS);
+  assert.equal(audit.items[0].flags.some((entry) => entry.type === 'above-rate'), false);
+  assert.match(audit.items[0].flags[0].detail, /AB-PMJAY/);
+});
+test('letter questions include source/rate context and do not allege misconduct', () => {
+  const audit = analyzeBill([{ description:'OPD consultation', quantity:1, total:500 }], validCghs, BENCHMARKS);
+  const questions = buildQuestions(audit);
+  const letter = buildLetter({ hospitalName:'Demo Hospital', billNumber:'B-101', questions });
+  assert.match(questions[0], /selected CGHS reference/);
+  assert.match(letter, /Demo Hospital/);
+  assert.match(letter, /not making an allegation/i);
+});
+test('CGHS comparison requires beneficiary, empanelment and in-period date', () => {
+  const item = BENCHMARKS.find((row) => row.code === 'CN001');
+  assert.equal(getApplicableRate(item, { ...validCghs, eligibleBeneficiary:'unsure' }), null);
+  assert.equal(getApplicableRate(item, { ...validCghs, empanelledHospital:'no' }), null);
+  assert.equal(getApplicableRate(item, { ...validCghs, treatmentDate:'2025-10-12' }), null);
+});
+test('bill parser reads quantity, unit rate and total from a text row', () => {
+  const rows = parseBillText('OPD consultation 2 350 700');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].quantity, 2);
+  assert.equal(rows[0].unitRate, 350);
+  assert.equal(rows[0].total, 700);
+});
+test('bill parser reads amount-only rows and skips subtotal lines', () => {
+  const rows = parseBillText('Urine routine 120\nSubtotal 120\nGrand Total 120');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].description, 'Urine routine');
+});
+test('different aliases for the same matched service are recognised as possible repeats', () => {
+  const audit = analyzeBill([
+    { description:'Haemoglobin', quantity:1, total:50 },
+    { description:'Hb test', quantity:1, total:50 },
+  ], validCghs, BENCHMARKS);
+  assert.ok(audit.items.every((item) => item.flags.some((entry) => entry.type === 'repeat')));
+});
+test('fractional quantities are preserved for unit-based bill entries', () => {
+  const audit = analyzeBill([{ description:'Urine routine', quantity:.5, total:40 }], { ...validCghs, billContext:'informational' }, BENCHMARKS);
+  assert.equal(audit.items[0].row.quantity, .5);
+  assert.equal(audit.summary.billTotal, 40);
+});
+test('unknown city and accreditation do not silently fall back to another rate', () => {
+  const item = BENCHMARKS.find((row) => row.code === 'CN001');
+  assert.equal(getApplicableRate(item, { ...validCghs, cityTier:'unknown' }), null);
+  assert.equal(getApplicableRate(item, { ...validCghs, accreditation:'unknown' }), null);
+});
