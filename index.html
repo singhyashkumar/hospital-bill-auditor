@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#102c3b" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="description" content="Review an itemised hospital bill privately in your browser. Spot entries worth checking, compare selected public CGHS references, and prepare clear questions for the billing desk." />
+  <meta name="robots" content="index,follow" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="BillCheck India — Make sense of your hospital bill" />
+  <meta property="og:description" content="A free, browser-based hospital bill review tool. Your bill stays on your device." />
+  <meta property="og:image" content="./assets/billcheck-hero.svg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <title>BillCheck India — Make sense of your hospital bill</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="preload" as="image" href="./assets/billcheck-hero.svg" fetchpriority="high" />
+  <link rel="stylesheet" href="./src/styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#top" aria-label="BillCheck India home">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><rect x="5" y="3" width="30" height="34" rx="9"/><path d="M14 11h12l4 4v16H14z"/><path d="M25 11v5h5M18 21h8M18 25h8"/></svg></span>
+        <span class="brand-copy"><strong>BillCheck</strong><small>INDIA</small></span>
+      </a>
+      <nav class="desktop-nav" aria-label="Main navigation">
+        <a href="#how-it-works">How it works</a>
+        <a href="#data-sources">Our references</a>
+        <a href="#faq">FAQs</a>
+      </nav>
+      <a class="header-cta" href="#auditor">Review a bill <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section id="top" class="hero-section">
+      <div class="hero-wrap wrap">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="eyebrow-dot"></span> FREE TO USE <span class="eyebrow-divider">·</span> PRIVATE BY DESIGN <span class="eyebrow-divider">·</span> MADE FOR INDIA</div>
+          <h1>Make sense of every line on your <em>hospital bill.</em></h1>
+          <p class="hero-lede">A clearer way to review hospital charges, spot entries worth asking about, and prepare for a better billing-desk conversation.</p>
+          <div class="hero-actions">
+            <a class="button button-primary" href="#auditor">Review my bill <span aria-hidden="true">→</span></a>
+            <a class="text-link" href="#how-it-works">See how it works <span aria-hidden="true">↓</span></a>
+          </div>
+          <div class="hero-trust">
+            <span class="trust-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 19 6v5c0 4.8-2.8 8-7 10-4.2-2-7-5.2-7-10V6l7-3Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg></span>
+            <span><strong>Your bill stays on this device.</strong><small>No account. No bill upload to our server.</small></span>
+          </div>
+        </div>
+        <div class="hero-art-wrap">
+          <div class="hero-art-glow"></div>
+          <img class="hero-art" src="./assets/billcheck-hero.svg" alt="Illustration of a hospital invoice being examined with a magnifying glass, with a flagged charge and a protection shield" width="1536" height="1024" fetchpriority="high" />
+          <div class="art-chip chip-top"><span class="chip-dot chip-green"></span><span><strong>Check each charge</strong><small>One line at a time</small></span></div>
+          <div class="art-chip chip-bottom"><span class="chip-dot chip-amber"></span><span><strong>Ask with clarity</strong><small>Not accusations</small></span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="trust-band wrap" aria-label="How BillCheck works">
+      <div class="trust-band-item"><span class="trust-band-icon icon-mint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 9h8M8 13h5"/><path d="m15 16 2 2 4-5"/></svg></span><span><strong>Read the bill</strong><small>PDFs and photos</small></span></div>
+      <div class="trust-band-item"><span class="trust-band-icon icon-sky"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4M7.5 10.5h6M10.5 7.5v6"/></svg></span><span><strong>Check the entries</strong><small>Duplicates and references</small></span></div>
+      <div class="trust-band-item"><span class="trust-band-icon icon-peach"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/><path d="m15 17 2 2 4-4"/></svg></span><span><strong>Take your questions</strong><small>Printable patient report</small></span></div>
+    </section>
+
+    <section id="auditor" class="auditor-section">
+      <div class="wrap">
+        <div class="section-heading auditor-heading">
+          <div>
+            <div class="eyebrow"><span class="eyebrow-dot"></span> THE BILL REVIEWER</div>
+            <h2>Start with the bill.<br /><em>Leave with clarity.</em></h2>
+            <p>Upload a PDF or photo, check what the browser reads, and review the entries before using the results.</p>
+          </div>
+          <div class="free-pill"><span class="pill-check">✓</span> Free · No sign-up · No payment</div>
+        </div>
+
+        <div class="workspace-grid">
+          <div class="workspace-main">
+            <section class="panel upload-panel" aria-labelledby="upload-title">
+              <div class="panel-title-row"><div><span class="step-label">01 / UPLOAD</span><h3 id="upload-title">Choose a hospital bill</h3></div><span class="file-type-label">PDF · JPG · PNG · WEBP</span></div>
+              <label class="drop-zone" id="dropZone" for="billFile">
+                <input id="billFile" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" />
+                <span class="upload-illustration" aria-hidden="true"><svg viewBox="0 0 64 64"><rect x="13" y="9" width="34" height="43" rx="6"/><path d="M22 21h16M22 29h16M22 37h10"/><circle cx="45" cy="44" r="10"/><path d="m52 51 7 7M45 39v10M40 44h10"/></svg></span>
+                <strong>Drop your bill here</strong>
+                <span class="upload-or">or <u>browse your device</u></span>
+                <small>One PDF or image · Maximum 20 MB · Processed on this device</small>
+              </label>
+              <div class="file-status" id="fileStatus" aria-live="polite"><span class="status-dot"></span><span>No bill selected yet</span></div>
+              <div class="progress-wrap" id="progressWrap" hidden><div class="progress-track"><span id="progressBar"></span></div><small id="progressText">Preparing document…</small></div>
+              <div class="sample-row"><div class="sample-visual" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="10" y="5" width="27" height="35" rx="4"/><path d="M17 15h13M17 21h13M17 27h8"/><circle cx="34" cy="34" r="9"/><path d="m31 34 2 2 4-5"/></svg></div><div class="sample-copy"><strong>Want to see how it works?</strong><small>Try a fictional bill with sample findings.</small></div><button type="button" class="button button-secondary button-small" id="loadSample">Load demo bill</button></div>
+              <p class="micro-note"><span>ⓘ</span> Before using a real bill, redact names, phone numbers, addresses, patient IDs, QR codes and other details you do not need.</p>
+            </section>
+
+            <section class="panel context-panel" aria-labelledby="context-title">
+              <div class="panel-title-row"><div><span class="step-label">02 / CONTEXT</span><h3 id="context-title">Set the comparison context</h3></div><span class="info-tag">Helps avoid unfair comparisons</span></div>
+              <div class="form-grid">
+                <label class="field"><span>Hospital city category</span><select id="cityTier"><option value="">Select city tier</option><option value="unknown">Not sure — do not compare</option><option value="X">Tier I · X cities</option><option value="Y">Tier II · Y cities</option><option value="Z">Tier III · Z cities</option></select><small>Choose the category applicable to the hospital location.</small></label>
+                <label class="field"><span>Hospital accreditation / type</span><select id="accreditation"><option value="">Select status</option><option value="unknown">Not sure — do not compare</option><option value="nabh">NABH / NABL accredited</option><option value="nonNabh">Non-NABH / Non-NABL</option><option value="superSpeciality">Super-speciality hospital</option></select><small>Use the hospital's status at the time of treatment.</small></label>
+                <label class="field"><span>Treatment / discharge date</span><input id="treatmentDate" type="date" /><small>The loaded CGHS reference version starts on 13 October 2025.</small></label>
+                <label class="field"><span>Bill type</span><select id="billContext"><option value="informational">Private / self-pay — information only</option><option value="cghs">CGHS beneficiary / reimbursement</option><option value="pmjay">AB-PMJAY / Ayushman Bharat</option></select><small>CGHS and AB-PMJAY have different rules. This build only contains selected CGHS data.</small></label>
+                <div class="field field-wide cghs-fields" id="cghsFields" hidden><div class="form-grid"><label class="field"><span>Is the patient an eligible CGHS beneficiary?</span><select id="eligibleBeneficiary"><option value="unsure">Not sure</option><option value="yes">Yes</option><option value="no">No</option></select></label><label class="field"><span>Was the hospital CGHS-empanelled for this treatment?</span><select id="empanelledHospital"><option value="unsure">Not sure</option><option value="yes">Yes</option><option value="no">No</option></select></label></div><small>Some non-empanelled cases follow separate exception rules. This tool does not calculate those cases.</small></div>
+              </div>
+              <div class="scope-warning" id="tierWarning"><span class="warning-symbol">i</span><span><strong>Limited reference coverage.</strong> Tier II (Y) rates and most procedures are not loaded. An unmatched item will be marked “No reference found”, not treated as compliant or non-compliant.</span></div>
+            </section>
+
+            <section class="panel extract-panel" aria-labelledby="extract-title">
+              <div class="panel-title-row"><div><span class="step-label">03 / EXTRACT</span><h3 id="extract-title">Check what was read</h3></div><span class="editable-tag">You can edit this</span></div>
+              <div class="panel-inline-art"><span class="mini-art-icon"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM15 3v5h4M9 12h7M9 16h7"/></svg></span><p>OCR is not perfect. Review names, quantities and amounts before creating line items.</p></div>
+              <textarea id="extractedText" class="extract-text" rows="7" placeholder="Extracted bill text will appear here. You can also paste text from a digital bill…"></textarea>
+              <div class="extract-actions"><button type="button" class="button button-primary" id="parseText">Create line items <span aria-hidden="true">→</span></button><span id="parseMessage" class="inline-message" aria-live="polite"></span></div>
+            </section>
+
+            <section class="panel lines-panel" aria-labelledby="lines-title">
+              <div class="panel-title-row"><div><span class="step-label">04 / REVIEW</span><h3 id="lines-title">Check every bill entry</h3></div><button type="button" class="button button-secondary button-small" id="addLine">+ Add line</button></div>
+              <p class="panel-help">Edit each description, quantity and line total. The total is the amount charged for that row.</p>
+              <div class="table-scroll"><table class="line-table"><thead><tr><th>ITEM / SERVICE</th><th>QTY</th><th>BILLED TOTAL (₹)</th><th>DATE (OPTIONAL)</th><th><span class="sr-only">Remove</span></th></tr></thead><tbody id="lineItems"><tr class="empty-row"><td colspan="5">No entries yet. Upload a bill or add a line manually.</td></tr></tbody></table></div>
+              <div class="line-footer"><span id="lineCount">0 line items</span><button type="button" class="button button-primary" id="runAudit">Review these charges <span aria-hidden="true">→</span></button></div>
+              <p class="validation-message" id="validationMessage" aria-live="polite"></p>
+            </section>
+          </div>
+
+          <aside class="workspace-aside" aria-label="Important information">
+            <div class="aside-illustration-card">
+              <div class="aside-privacy-art" aria-hidden="true"><svg viewBox="0 0 280 160"><rect x="75" y="13" width="130" height="132" rx="17" fill="#fff" stroke="#d9e8df" stroke-width="3"/><rect x="91" y="33" width="98" height="86" rx="11" fill="#eff7f0"/><path d="M108 57h64M108 72h52M108 87h38" stroke="#c3d9ca" stroke-width="7" stroke-linecap="round"/><path d="M140 103v19" stroke="#2b9275" stroke-width="6" stroke-linecap="round"/><path d="M214 67 241 78v20c0 20-12 35-27 43-15-8-27-23-27-43V78l27-11Z" fill="#278e76"/><path d="m201 96 9 9 17-20" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="54" cy="36" r="12" fill="#f4c46b"/><circle cx="45" cy="116" r="7" fill="#a8d9bd"/></svg></div>
+              <div class="aside-illustration-caption"><span class="aside-shield">✓</span><span><strong>Private on purpose</strong><small>Your file is not sent to a BillCheck server.</small></span></div>
+            </div>
+            <div class="aside-card aside-guide">
+              <div class="aside-card-heading"><span class="aside-card-icon"><svg viewBox="0 0 24 24"><path d="M12 3 19 6v5c0 4.8-2.8 8-7 10-4.2-2-7-5.2-7-10V6l7-3Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg></span><span class="aside-kicker">A FAIR REVIEW</span></div>
+              <h3>References are not verdicts.</h3><p>A public scheme rate may only apply in a particular scheme, hospital and treatment context. A price difference is a question to verify — not proof of wrongdoing.</p>
+            </div>
+            <div class="aside-card aside-source"><div class="source-card-art" aria-hidden="true"><svg viewBox="0 0 72 64"><path d="M13 8h34l12 12v36H13z"/><path d="M47 8v13h12M22 30h27M22 38h27M22 46h18"/><circle cx="51" cy="48" r="13"/><path d="m57 58 9 5"/></svg></div><div class="source-mini-title">STARTING REFERENCE</div><strong>CGHS revised package rates · 2025</strong><p>Selected consultation and laboratory entries only. The full schedule is not included.</p><a href="https://dtl.gov.in/WriteReadData/userfiles/file/CGHS%20rate%20list%202025_merged.pdf" target="_blank" rel="noopener noreferrer">Open original government PDF ↗</a></div>
+          </aside>
+        </div>
+
+        <section class="results-section" id="results" hidden aria-labelledby="results-title">
+          <div class="results-heading"><div><div class="eyebrow"><span class="eyebrow-dot"></span> YOUR REVIEW</div><h2 id="results-title">What deserves a closer look?</h2><p id="resultsSummary">Review summary</p></div><div class="result-actions"><button class="button button-secondary" type="button" id="downloadCsv">Download line items</button><button class="button button-primary" type="button" id="printReport">Print report / Save PDF ↗</button></div></div>
+          <div class="summary-cards" id="summaryCards"></div>
+          <div class="panel findings-panel"><div class="panel-title-row"><div><span class="step-label">THE DETAILS</span><h3>Entry-by-entry review</h3></div><span class="result-legend">Flags are prompts to verify</span></div><div id="findingsList" class="findings-list"></div></div>
+          <div class="panel report-panel" id="letterPanel"><div class="panel-title-row"><div><span class="step-label">YOUR NEXT CONVERSATION</span><h3>Questions and a draft letter</h3></div><button class="button button-secondary button-small" type="button" id="copyLetter">Copy letter</button></div><div class="letter-fields"><label class="field"><span>Hospital name (optional)</span><input id="hospitalName" type="text" placeholder="Hospital / nursing home name" /></label><label class="field"><span>Bill number (optional)</span><input id="billNumber" type="text" placeholder="Invoice / bill number" /></label></div><div id="questionsSheet" class="questions-sheet"></div><div class="letter-output" id="letterOutput"></div></div>
+          <div class="results-disclaimer">This automated review is informational and may miss context in the medical record, package terms, local law, insurer rules or hospital contract. Ask for the detailed bill, applicable tariff, service orders, reports and package-inclusion details before disputing a charge. Seek qualified advice for a formal grievance.</div>
+        </section>
+      </div>
+    </section>
+
+    <section id="how-it-works" class="how-section">
+      <div class="wrap">
+        <div class="section-heading how-heading"><div><div class="eyebrow"><span class="eyebrow-dot"></span> FOUR CLEAR STEPS</div><h2>Less guesswork.<br /><em>More understanding.</em></h2><p>See what the tool checks — and what it cannot know from a bill alone.</p></div><div class="how-image"><img src="./assets/billcheck-workflow.svg" alt="Four visual steps: upload, match, review and ask" loading="lazy" width="900" height="440" /></div></div>
+        <div class="steps-grid">
+          <article class="step-card"><div class="step-visual step-visual-one" aria-hidden="true"><svg viewBox="0 0 120 92"><rect x="29" y="8" width="57" height="72" rx="8"/><path d="M43 27h29M43 38h29M43 49h19"/><path d="M19 23h10M19 35h10M19 47h10"/><circle cx="85" cy="65" r="19"/><path d="m99 79 12 11"/></svg></div><span class="step-number">01</span><h3>Read the bill</h3><p>Extract text from a PDF or photo in your browser. Check the OCR result before using it.</p></article>
+          <article class="step-card"><div class="step-visual step-visual-two" aria-hidden="true"><svg viewBox="0 0 120 92"><rect x="14" y="15" width="92" height="62" rx="10"/><path d="M28 32h42M28 45h28M28 58h50"/><circle cx="86" cy="44" r="16"/><path d="m81 44 4 4 7-9"/></svg></div><span class="step-number">02</span><h3>Match the entries</h3><p>Compare service names with selected public reference data. Weak matches stay visibly uncertain.</p></article>
+          <article class="step-card"><div class="step-visual step-visual-three" aria-hidden="true"><svg viewBox="0 0 120 92"><rect x="20" y="11" width="80" height="69" rx="9"/><path d="M34 31h50M34 43h31M34 55h44"/><path d="m76 62 7 7 13-16"/></svg></div><span class="step-number">03</span><h3>Understand the flags</h3><p>Review possible repeats, package overlap and conditional rate differences — not automatic accusations.</p></article>
+          <article class="step-card"><div class="step-visual step-visual-four" aria-hidden="true"><svg viewBox="0 0 120 92"><path d="M26 13h54l14 14v54H26z"/><path d="M80 13v15h14M39 43h41M39 54h41M39 65h27"/><circle cx="88" cy="68" r="17"/><path d="m82 68 4 4 8-10"/></svg></div><span class="step-number">04</span><h3>Prepare your questions</h3><p>Print a patient-friendly review and a calm clarification letter you can edit yourself.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="visual-explainer-section" aria-label="What the review can and cannot do">
+      <div class="wrap visual-explainer-grid">
+        <div class="visual-explainer-copy"><div class="eyebrow"><span class="eyebrow-dot"></span> A MORE USEFUL WAY TO ASK</div><h2>A flag is a <em>starting point.</em></h2><p>One line may deserve a question. The next step is to check the date, service order, package terms and rate basis with the hospital.</p><div class="explainer-list"><div><span class="explainer-check">✓</span><span><strong>What you get</strong><small>Traceable reference, amount comparison and a question to ask.</small></span></div><div><span class="explainer-cross">↗</span><span><strong>What you do not get</strong><small>A legal conclusion, medical judgement or proof of overcharging.</small></span></div></div></div>
+        <div class="comparison-visual" aria-label="Example of a flagged hospital bill item and the information needed to verify it">
+          <div class="comparison-window"><div class="comparison-window-top"><span></span><span></span><span></span><b>ILLUSTRATIVE EXAMPLE</b></div><div class="comparison-row comparison-row-head"><span>ITEM ON BILL</span><span>BILLED</span><span>REFERENCE</span></div><div class="comparison-row"><span><i class="comparison-icon icon-consult">✚</i><b>OPD consultation</b></span><strong>₹500</strong><span class="reference-price">₹350</span></div><div class="comparison-flag"><span class="flag-mark">!</span><span><b>Ask whether this reference applies</b><small>Check scheme eligibility, hospital empanelment, city category and service details.</small></span></div><div class="comparison-footer"><span class="comparison-shield">✓</span><span><b>Question, not a verdict</b><small>Example figures are illustrative only.</small></span></div></div>
+          <div class="floating-check-card"><span class="floating-check-icon">?</span><span><b>Ask for the rate basis</b><small>And the supporting order</small></span></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="data-sources" class="data-section">
+      <div class="wrap data-grid">
+        <div class="data-copy"><div class="eyebrow"><span class="eyebrow-dot"></span> PUBLIC SOURCES, VISIBLE LIMITS</div><h2>Every number needs a <em>source.</em></h2><p>BillCheck shows where selected rates came from, the date they apply from, and what this starter dataset does not yet cover.</p><a class="button button-light" href="./docs/DATA_SOURCES.md" target="_blank">Read the source notes ↗</a></div>
+        <div class="source-card"><div class="source-illustration" aria-hidden="true"><svg viewBox="0 0 180 132"><path d="M34 15h75l25 25v79H34z"/><path d="M109 15v27h25M52 58h62M52 73h62M52 88h43"/><circle cx="126" cy="94" r="27"/><path d="m113 94 9 9 18-21"/></svg></div><div class="source-card-header"><span class="source-badge">GOVERNMENT SOURCE</span><span class="source-date">Effective 13 Oct 2025</span></div><h3>CGHS revised package rates</h3><p>Directorate General of CGHS · Ministry of Health & Family Welfare</p><div class="coverage-bars"><div><span>Consultations</span><b>Selected entries</b><i><span style="width:82%"></span></i></div><div><span>Laboratory tests</span><b>Selected entries</b><i><span style="width:66%"></span></i></div><div><span>Other packages</span><b>Not yet covered</b><i class="coverage-empty"><span></span></i></div></div><div class="source-card-footer"><span>Office Memorandum · 03 Oct 2025</span><a href="https://dtl.gov.in/WriteReadData/userfiles/file/CGHS%20rate%20list%202025_merged.pdf" target="_blank" rel="noopener noreferrer">View original ↗</a></div></div>
+      </div>
+    </section>
+
+    <section class="privacy-section"><div class="wrap privacy-grid"><div class="privacy-visual" aria-hidden="true"><div class="privacy-orbit"></div><div class="privacy-device"><div class="device-top"><span></span><span></span><span></span></div><div class="device-document"><i></i><i></i><i></i><i></i><b>₹</b></div><div class="device-lock"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg></div></div><div class="privacy-stamp">ON YOUR DEVICE</div></div><div class="privacy-copy"><div class="eyebrow"><span class="eyebrow-dot"></span> YOUR DOCUMENT, YOUR CONTROL</div><h2>Private from the <em>first click.</em></h2><p>The current version reads files and runs OCR in your browser. Bill text stays in the active tab and is cleared when you close or reload it.</p><div class="privacy-points"><div><span>01</span><b>No bill upload server</b></div><div><span>02</span><b>No account or tracking scripts</b></div><div><span>03</span><b>Nothing is sent to a hospital</b></div></div><small class="privacy-footnote">PDF.js and OCR library code may load from public CDNs. Your document itself is not sent to those libraries.</small></div></div></section>
+
+    <section id="faq" class="faq-section wrap">
+      <div class="faq-layout"><div class="faq-intro"><div class="eyebrow"><span class="eyebrow-dot"></span> GOOD TO KNOW</div><h2>Questions before<br /><em>you begin.</em></h2><div class="faq-art" aria-hidden="true"><svg viewBox="0 0 180 150"><path d="M32 22h88l28 28v78H32z"/><path d="M120 22v30h28M50 69h77M50 84h62M50 99h49"/><circle cx="126" cy="110" r="23"/><path d="m116 110 7 7 14-16"/></svg></div></div><div class="faq-list">
+        <details><summary>Does a higher CGHS comparison prove that I was overcharged?</summary><p>No. CGHS rates apply in defined scheme and reimbursement contexts. For private/self-pay bills they are not universal price caps. Eligibility, empanelment, city category, hospital accreditation/type, ward entitlement and package terms can all matter.</p></details>
+        <details><summary>Does BillCheck upload or store my hospital bill?</summary><p>No. File reading, OCR, parsing and review happen in your browser. The document itself is not sent to BillCheck or to the public CDNs used to load OCR/PDF library code. Closing or reloading the tab clears the review.</p></details>
+        <details><summary>Can it find every duplicate or unnecessary charge?</summary><p>No. It can surface repeated descriptions and a small number of known package-component overlaps. Whether a repeat test or item was appropriate depends on the actual service, clinical orders and circumstances.</p></details>
+        <details><summary>What if the item on my bill has a different name?</summary><p>The tool uses fuzzy text matching and shows whether the match is strong or only a possibility. You can edit the description. A weak text match must be confirmed before you rely on any reference.</p></details>
+        <details><summary>Does it support Ayushman Bharat / AB-PMJAY?</summary><p>Not yet. The current dataset contains selected CGHS entries only. It does not substitute CGHS values for AB-PMJAY package rates.</p></details>
+        <details><summary>Is this legal, medical or insurance advice?</summary><p>No. BillCheck is an independent informational aid, not a government service, lawyer, clinician, insurer or professional hospital auditor. Use the hospital grievance process and seek qualified advice for a formal dispute.</p></details>
+      </div></div>
+    </section>
+  </main>
+
+  <footer class="site-footer"><div class="wrap footer-main"><a class="brand brand-footer" href="#top"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><rect x="5" y="3" width="30" height="34" rx="9"/><path d="M14 11h12l4 4v16H14z"/><path d="M25 11v5h5M18 21h8M18 25h8"/></svg></span><span class="brand-copy"><strong>BillCheck</strong><small>INDIA</small></span></a><div class="footer-line">Clarity before the conversation.</div><div class="footer-links"><a href="./docs/PRIVACY.md" target="_blank">Privacy</a><a href="./docs/DISCLAIMER.md" target="_blank">Disclaimer</a><a href="./docs/DATA_SOURCES.md" target="_blank">Data sources</a><a href="https://github.com/singhyashkumar/hospital-bill-auditor" target="_blank" rel="noopener noreferrer">Open source ↗</a></div></div><div class="wrap footer-bottom"><span>© <span id="year"></span> BillCheck India · Independent project</span><span>Not affiliated with CGHS, MoHFW, NHA or any government body.</span></div></footer>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
