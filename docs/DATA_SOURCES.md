@@ -16,7 +16,7 @@ The Office Memorandum states the revised rates apply to healthcare services avai
 
 ### Coverage in this repository
 
-The app seeds 129 selected schedule entries: 3 consultations and 126 laboratory-investigation entries. It records selected Tier I (X) and Tier III (Z) values where transcribed. Tier II (Y) is not inferred. Package procedures, surgery, consumables, medicines, most investigations and other schemes are not represented.
+The app seeds 129 selected schedule entries: 3 consultation entries and 126 laboratory-investigation entries. The subset records selected Tier I (X) and Tier III (Z) values, with printed page references per row. Tier II (Y) is not inferred. Values are copied from the semi-private ward columns. The schedule states investigation rates remain uniform by ward; inpatient consultation is retained for text matching but excluded from price comparison because ward entitlement is not captured by this prototype. Package procedures, surgery, consumables, medicines, most investigations and other schemes are not represented.
 
 This is a limited starter subset, not the full CGHS schedule. Later CGHS instructions can revise individual treatment/device ceilings or add special conditions without replacing every consultation or laboratory entry. The app preserves source version and effective date, but operators still need to check for item-specific updates before relying on an entry.
 
