@@ -2642,3 +2642,12 @@ body {
     justify-content: center;
   }
 }
+
+.finding-conclusion.is-informational {
+  border-color: #d3e4ec;
+  border-left-color: #4c91aa;
+  background: #f0f7fb;
+}
+.finding-conclusion.is-informational > strong {
+  color: #285c70;
+}
