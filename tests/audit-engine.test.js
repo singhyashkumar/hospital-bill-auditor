@@ -295,7 +295,7 @@ test('the 15-line fictional hospital bill parses cleanly and produces the expect
     '14 Room Rent - General Ward (1 day) 1 2500 2500',
     '15 Tab Paracetamol 500mg x 10 1 25 25',
     'TOTAL Rs 14965.00',
-  ].join('\\n');
+  ].join('\n');
 
   const rows=parseBillText(documentText);
   assert.equal(rows.length,15);
