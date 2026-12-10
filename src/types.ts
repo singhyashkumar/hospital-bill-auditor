@@ -6,7 +6,7 @@ export interface BillRow {
   id?: string;
   serialNumber?: string | number;
   description: string;
-  quantity: number;
+  quantity: number | string;
   total: number | string;
   unitRate?: number;
   date?: string;
@@ -14,12 +14,12 @@ export interface BillRow {
 }
 
 export interface AuditContext {
-  cityTier: CityTier | string;
-  accreditation: Accreditation | string;
-  billContext: BillContextKind | string;
+  cityTier: CityTier;
+  accreditation: Accreditation;
+  billContext: BillContextKind;
   treatmentDate: string;
-  eligibleBeneficiary: 'yes' | 'no' | 'unsure' | string;
-  empanelledHospital: 'yes' | 'no' | 'unsure' | string;
+  eligibleBeneficiary: 'yes' | 'no' | 'unsure';
+  empanelledHospital: 'yes' | 'no' | 'unsure';
 }
 
 export interface BenchmarkItem {
@@ -45,9 +45,20 @@ export interface MatchResult {
   userConfirmed?: boolean;
 }
 
+export type AuditFlagType =
+  | 'above-rate'
+  | 'rate-ok'
+  | 'repeat'
+  | 'package-overlap'
+  | 'possible-match'
+  | 'qualifier-conflict'
+  | 'no-rate'
+  | 'unmatched'
+  | 'context';
+
 export interface AuditFlag {
-  type: string;
-  level: 'alert' | 'good' | 'info' | string;
+  type: AuditFlagType;
+  level: 'alert' | 'good' | 'info';
   title: string;
   detail: string;
   benchmarkRate?: number;
@@ -79,11 +90,22 @@ export interface AuditReport {
   context: AuditContext;
 }
 
+export interface TesseractRecognition {
+  data: {
+    text?: string | null;
+  };
+}
+
+export interface TesseractWorker {
+  recognize(source: HTMLCanvasElement): Promise<TesseractRecognition>;
+  terminate?: () => Promise<unknown>;
+}
+
 export interface AppState {
   rows: BillRow[];
   audit: AuditReport | null;
   confirmedMatches: Record<string, string>;
-  tesseractWorker: any;
+  tesseractWorker: TesseractWorker | null;
   processingToken: number;
   progressCallback: (percent: number) => void;
 }

@@ -1,4 +1,4 @@
-import type { AuditContext, AuditFlag, AuditReport, BenchmarkItem, BillRow, MatchResult } from './types.js';
+import type { AuditContext, AuditFlag, AuditItem, AuditReport, BenchmarkItem, BillRow, MatchResult } from './types.js';
 
 export function normalizeText(value: string = ''): string {
   return String(value).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
@@ -67,8 +67,8 @@ export function similarity(left: string, right: string): number {
 }
 
 export function findBestMatch(description: string, benchmarks: BenchmarkItem[]): MatchResult {
-  let bestCompatible = null;
-  let bestAny = null;
+  let bestCompatible: MatchResult | null = null;
+  let bestAny: MatchResult | null = null;
 
   for (const item of benchmarks) {
     const candidates = [item.name, ...(item.aliases || [])];
@@ -90,7 +90,7 @@ function matchingItem(row: BillRow, benchmarks: BenchmarkItem[], confirmedMatche
   if (!best.item) return { ...best, matchLevel:'none' };
   if (best.qualifierMismatch) return { ...best, matchLevel:'none' };
 
-  const userConfirmed = confirmedMatches[row.id] === best.item.code;
+  const userConfirmed = confirmedMatches[row.id ?? ''] === best.item.code;
   if (userConfirmed) return { ...best, matchLevel:'matched', userConfirmed:true };
   if (best.score >= 0.9) return { ...best, matchLevel:'matched', userConfirmed:false };
   if (best.score >= 0.55) return { ...best, matchLevel:'possible', userConfirmed:false };
@@ -106,7 +106,7 @@ export function getApplicableRate(item: BenchmarkItem, context: AuditContext): n
   const tierRates = item.rates?.[context.cityTier];
   if (!tierRates) return null;
   const rate = tierRates[context.accreditation];
-  return Number.isFinite(rate) ? rate : null;
+  return rate !== undefined && Number.isFinite(rate) ? rate : null;
 }
 export function analyzeBill(rows: BillRow[], context: AuditContext, benchmarks: BenchmarkItem[], confirmedMatches: Record<string, string> = {}): AuditReport {
   const normalizedRows = rows.map((row, index) => ({
@@ -120,7 +120,7 @@ export function analyzeBill(rows: BillRow[], context: AuditContext, benchmarks: 
   const items = normalizedRows.map((row) => {
     const match = matchingItem(row, benchmarks, confirmedMatches);
     const flags: AuditFlag[] = [];
-    if (match.matchLevel === 'matched') {
+    if (match.matchLevel === 'matched' && match.item) {
       const benchmarkRate = getApplicableRate(match.item, context);
       if (benchmarkRate === null) {
         let title = 'No applicable reference rate loaded';
@@ -174,10 +174,10 @@ export function analyzeBill(rows: BillRow[], context: AuditContext, benchmarks: 
         type:'qualifier-conflict', level:'info', title:'Test qualifier does not match the reference',
         detail:'The bill description includes a fasting, post-prandial, random or timed qualifier that differs from the closest reference wording. No price comparison was made. Check the exact test with the hospital.',
       });
-    } else if (match.matchLevel === 'possible') {
+    } else if (match.matchLevel === 'possible' && match.item) {
       flags.push({
         type:'possible-match', level:'info', title:'Possible reference match — confirm the item',
-        detail:'Closest starter reference: ' + match.item.name + ' (' + Math.round(match.score * 100) +
+        detail:'Closest starter reference: ' + (match.item?.name ?? 'the selected reference') + ' (' + Math.round(match.score * 100) +
           '% text similarity). Do not use this rate until you confirm the bill description refers to the same service.',
       });
     } else {
@@ -189,15 +189,17 @@ export function analyzeBill(rows: BillRow[], context: AuditContext, benchmarks: 
     return { row, match, flags };
   });
 
-  const groups = new Map();
+  const groups = new Map<string, AuditItem[]>();
   for (const entry of items) {
     const qualifierKey = [...extractQualifiers(entry.row.description)].sort().join('+') || 'none';
-    const key = entry.match.matchLevel === 'matched'
-      ? 'code:' + entry.match.item.code + ':qualifiers:' + qualifierKey
+    const matchedCode = entry.match.matchLevel === 'matched' ? entry.match.item?.code : undefined;
+    const key = matchedCode
+      ? 'code:' + matchedCode + ':qualifiers:' + qualifierKey
       : 'text:' + normalizeText(entry.row.description);
     if (!key || key === 'text:') continue;
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(entry);
+    const group = groups.get(key);
+    if (group) group.push(entry);
+    else groups.set(key, [entry]);
   }
   for (const group of groups.values()) {
     if (group.length > 1) {
@@ -210,17 +212,19 @@ export function analyzeBill(rows: BillRow[], context: AuditContext, benchmarks: 
 
   if (context.billContext === 'cghs') {
     for (const packageEntry of items) {
-      if (!packageEntry.match.item?.includedComponents || packageEntry.match.matchLevel !== 'matched') continue;
+      const packageItem = packageEntry.match.item;
+      if (!packageItem?.includedComponents || packageEntry.match.matchLevel !== 'matched') continue;
       for (const componentEntry of items) {
-        if (componentEntry === packageEntry || componentEntry.match.matchLevel !== 'matched') continue;
-        const isIncluded = packageEntry.match.item.includedComponents.some((name) =>
-          similarity(name, componentEntry.match.item.name) > .82);
+        const componentItem = componentEntry.match.item;
+        if (componentEntry === packageEntry || componentEntry.match.matchLevel !== 'matched' || !componentItem) continue;
+        const isIncluded = packageItem.includedComponents.some((name) =>
+          similarity(name, componentItem.name) > .82);
         const datesCompatible = !packageEntry.row.date || !componentEntry.row.date ||
           packageEntry.row.date === componentEntry.row.date;
         if (isIncluded && datesCompatible) componentEntry.flags.push({
           type:'package-overlap', level:'alert', title:'Possible package-component overlap',
-          detail:componentEntry.match.item.name + ' is named within the CGHS description for ' +
-            packageEntry.match.item.name + '. Ask whether it was already included in the applicable package, or separately ordered and payable in these circumstances.',
+          detail:componentItem.name + ' is named within the CGHS description for ' +
+            packageItem.name + '. Ask whether it was already included in the applicable package, or separately ordered and payable in these circumstances.',
         });
       }
     }
@@ -241,22 +245,22 @@ export function roundMoney(value: number): number {
   return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 }
 export function buildQuestions(audit: Pick<AuditReport, 'items'>): string[] {
-  const questions = [];
+  const questions: string[] = [];
   for (const { row, match, flags } of audit.items) {
     for (const flag of flags) {
       if (flag.type === 'above-rate') questions.push(
         'For “' + row.description + '”, please confirm the rate basis and explain why the billed amount is above the selected CGHS reference of ₹' +
-        roundMoney(flag.benchmarkRate) + ' per unit. Does this reference apply to this hospital, beneficiary and service?');
+        roundMoney(flag.benchmarkRate ?? 0) + ' per unit. Does this reference apply to this hospital, beneficiary and service?');
       if (flag.type === 'repeat') questions.push(
         '“' + row.description + '” appears more than once. Please share the separate dates, orders and reports for each entry, and confirm that each charge relates to a distinct service.');
       if (flag.type === 'package-overlap') questions.push(
         'For “' + row.description + '”, please clarify whether it is separately chargeable or was included in the applicable “' +
-        match.item.name + '” package. Please point to the relevant package inclusion or separate order.');
+        (match.item?.name ?? 'the selected reference') + '” package. Please point to the relevant package inclusion or separate order.');
       if (flag.type === 'qualifier-conflict') questions.push(
         'For “' + row.description + '”, please confirm the exact test qualifier (fasting, post-prandial, random or timed) and provide the matching tariff entry. The tool deliberately did not compare a differently qualified reference.');
       if (flag.type === 'possible-match') questions.push(
         'Please confirm the exact service represented by “' + row.description + '”. The closest reference match is “' +
-        match.item.name + '”, but the descriptions are not identical.');
+        (match.item?.name ?? 'the selected reference') + '”, but the descriptions are not identical.');
       if (flag.type === 'no-rate') questions.push(
         'For “' + row.description + '”, please share the applicable tariff and explain which scheme, city category, hospital status, ward entitlement and treatment-date rules were used. The available reference could not be applied in this review.');
       if (flag.type === 'unmatched') questions.push(

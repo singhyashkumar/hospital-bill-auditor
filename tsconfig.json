@@ -10,8 +10,8 @@
     ],
     "rootDir": "src",
     "outDir": "dist",
-    "strict": false,
-    "noImplicitAny": false,
+    "strict": true,
+    "noImplicitAny": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "noEmitOnError": true
