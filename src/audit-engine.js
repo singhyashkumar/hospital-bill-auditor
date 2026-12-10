@@ -2,38 +2,95 @@ export function normalizeText(value = '') {
   return String(value).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
 }
-function levenshtein(a, b) {
-  if (a === b) return 0;
-  if (!a.length) return b.length;
-  if (!b.length) return a.length;
-  let previous = Array.from({ length:b.length + 1 }, (_, index) => index);
-  for (let i = 1; i <= a.length; i++) {
-    const current = [i];
-    for (let j = 1; j <= b.length; j++) {
-      current[j] = Math.min(current[j - 1] + 1, previous[j] + 1, previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    }
-    previous = current;
-  }
-  return previous[b.length];
+const STOP_WORDS = new Set([
+  'a','an','and','at','by','for','from','general','includes','include','of','on','the','to','with',
+  'doctor','physician','test','tests',
+]);
+
+function extractQualifiers(value = '') {
+  const text = normalizeText(value);
+  const qualifiers = new Set();
+  if (/\\b(?:fasting|fbs)\\b/.test(text)) qualifiers.add('fasting');
+  if (/\\b(?:post\\s+prandial|postprandial|ppbs|after\\s+meal)\\b/.test(text)) qualifiers.add('postprandial');
+  if (/\\b(?:random|rbs)\\b/.test(text)) qualifiers.add('random');
+  if (/\\b(?:2\\s*(?:hour|hr|h)|two\\s+hour)\\b/.test(text)) qualifiers.add('two-hour');
+  return qualifiers;
 }
+
+function qualifiersAgree(left, right) {
+  const a = extractQualifiers(left);
+  const b = extractQualifiers(right);
+  return a.size === b.size && [...a].every((qualifier) => b.has(qualifier));
+}
+
+function matchingTokens(value = '') {
+  const original = normalizeText(value);
+  const hasCbc = /\\bcbc\\b|\\bcomplete\\s+blood\\s+count\\b|\\bcomplete\\s+(?:haemogram|hemogram)\\b/.test(original);
+  const cbcComponents = [
+    /\\btlc\\b/, /\\bdlc\\b/, /\\bplatelet\\b/, /\\besr\\b/,
+    /\\bperipheral\\s+smear\\b/, /\\brbc\\b/,
+  ].filter((pattern) => pattern.test(original)).length;
+
+  // A CBC label plus several of its listed constituents is the same composite service,
+  // not a request to match one of those constituents separately.
+  if (hasCbc && cbcComponents >= 2) return new Set(['cbc']);
+
+  const expanded = original
+    .replace(/\\bcomplete\\s+blood\\s+count\\b/g, ' cbc ')
+    .replace(/\\bcomplete\\s+(?:haemogram|hemogram)\\b|\\b(?:haemogram|hemogram)\\b/g, ' cbc ')
+    .replace(/\\bhemoglobin\\b/g, ' haemoglobin ')
+    .replace(/\\bleukocyte(?:s)?\\b|\\bleukocytic\\b|\\bleucocytic\\b/g, ' leucocyte ')
+    .replace(/\\bpost\\s+prandial\\b/g, ' postprandial ')
+    .replace(/\\bfbs\\b/g, ' fasting blood sugar ')
+    .replace(/\\bppbs\\b/g, ' postprandial blood sugar ')
+    .replace(/\\brbs\\b/g, ' random blood sugar ')
+    .replace(/\\btlc\\b/g, ' total leucocyte count ')
+    .replace(/\\bdlc\\b/g, ' differential leucocyte count ')
+    .replace(/\\s+/g, ' ')
+    .trim();
+
+  return new Set(expanded.split(' ').filter((token) => token.length > 1 && !STOP_WORDS.has(token)));
+}
+
 export function similarity(left, right) {
-  const a = normalizeText(left), b = normalizeText(right);
-  if (!a || !b) return 0;
-  if (a === b) return 1;
-  const leftTokens = new Set(a.split(' ')), rightTokens = new Set(b.split(' '));
-  const common = [...leftTokens].filter((token) => rightTokens.has(token)).length;
-  const tokenScore = (2 * common) / (leftTokens.size + rightTokens.size);
-  const characterScore = 1 - levenshtein(a, b) / Math.max(a.length, b.length);
-  return Math.max(0, Math.min(1, tokenScore * .58 + characterScore * .42));
+  const a = matchingTokens(left);
+  const b = matchingTokens(right);
+  if (!a.size || !b.size) return 0;
+  const common = [...a].filter((token) => b.has(token)).length;
+  if (common === a.size && common === b.size) return 1;
+  // Token F1 is insensitive to word order and penalises both missing and extra terms.
+  return (2 * common) / (a.size + b.size);
 }
+
 export function findBestMatch(description, benchmarks) {
-  let best = null;
+  let bestCompatible = null;
+  let bestAny = null;
+
   for (const item of benchmarks) {
     const candidates = [item.name, ...(item.aliases || [])];
-    const score = Math.max(...candidates.map((candidate) => similarity(description, candidate)));
-    if (!best || score > best.score) best = { item, score };
+    for (const candidate of candidates) {
+      const score = similarity(description, candidate);
+      const compatible = qualifiersAgree(description, candidate);
+      const match = { item, score, candidate, qualifierMismatch:!compatible };
+
+      if (!bestAny || score > bestAny.score) bestAny = match;
+      if (compatible && (!bestCompatible || score > bestCompatible.score)) bestCompatible = match;
+    }
   }
-  return best;
+
+  return bestCompatible || bestAny || { item:null, score:0, candidate:'', qualifierMismatch:false };
+}
+
+function matchingItem(row, benchmarks, confirmedMatches = {}) {
+  const best = findBestMatch(row.description, benchmarks);
+  if (!best.item) return { ...best, matchLevel:'none' };
+  if (best.qualifierMismatch) return { ...best, matchLevel:'none' };
+
+  const userConfirmed = confirmedMatches[row.id] === best.item.code;
+  if (userConfirmed) return { ...best, matchLevel:'matched', userConfirmed:true };
+  if (best.score >= 0.9) return { ...best, matchLevel:'matched', userConfirmed:false };
+  if (best.score >= 0.55) return { ...best, matchLevel:'possible', userConfirmed:false };
+  return { ...best, matchLevel:'none', userConfirmed:false };
 }
 export function getApplicableRate(item, context) {
   if (item.compareDisabled) return null;
@@ -53,7 +110,7 @@ function matchingItem(row, benchmarks) {
   if (best.score >= .55) return { ...best, matchLevel:'possible' };
   return { ...best, matchLevel:'none' };
 }
-export function analyzeBill(rows, context, benchmarks) {
+export function analyzeBill(rows, context, benchmarks, confirmedMatches = {}) {
   const normalizedRows = rows.map((row, index) => ({
     ...row,
     id: row.id ?? 'row-' + (index + 1),
@@ -63,7 +120,7 @@ export function analyzeBill(rows, context, benchmarks) {
     description: String(row.description || '').trim(),
   }));
   const items = normalizedRows.map((row) => {
-    const match = matchingItem(row, benchmarks);
+    const match = matchingItem(row, benchmarks, confirmedMatches);
     const flags = [];
     if (match.matchLevel === 'matched') {
       const benchmarkRate = getApplicableRate(match.item, context);
@@ -97,14 +154,14 @@ export function analyzeBill(rows, context, benchmarks) {
             detail:'Billed average: ₹' + roundMoney(billedUnitRate) + ' per unit. Selected CGHS reference: ₹' +
               roundMoney(benchmarkRate) + ' per unit. Difference: ₹' + roundMoney(difference) +
               ' (' + roundMoney(percent) + '%). Ask whether this reference applies to this hospital, beneficiary and service.',
-            difference, percent, benchmarkRate, expectedTotal,
+            difference, percent, benchmarkRate, expectedTotal, billedUnitRate,
           });
         } else {
           flags.push({
             type:'rate-ok', level:'good', title:'At or below selected reference',
             detail:'Billed average: ₹' + roundMoney(billedUnitRate) + ' per unit. Selected reference: ₹' +
               roundMoney(benchmarkRate) + ' per unit. This is a rate comparison only; it does not validate whether the service was required or correctly billed.',
-            benchmarkRate, expectedTotal,
+            benchmarkRate, expectedTotal, billedUnitRate,
           });
         }
       }
@@ -114,6 +171,11 @@ export function analyzeBill(rows, context, benchmarks) {
           detail:'You selected private/self-pay. CGHS rates are not a universal private-hospital price cap and may not govern this bill.',
         });
       }
+    } else if (match.qualifierMismatch) {
+      flags.push({
+        type:'qualifier-conflict', level:'info', title:'Test qualifier does not match the reference',
+        detail:'The bill description includes a fasting, post-prandial, random or timed qualifier that differs from the closest reference wording. No price comparison was made. Check the exact test with the hospital.',
+      });
     } else if (match.matchLevel === 'possible') {
       flags.push({
         type:'possible-match', level:'info', title:'Possible reference match — confirm the item',
@@ -171,7 +233,7 @@ export function analyzeBill(rows, context, benchmarks) {
   const noReference = items.filter((item) =>
     item.match.matchLevel !== 'matched' || item.flags.some((flag) => flag.type === 'no-rate')).length;
   const flagged = items.filter((item) =>
-    item.flags.some((flag) => ['above-rate','repeat','package-overlap','possible-match'].includes(flag.type))).length;
+    item.flags.some((flag) => ['above-rate','repeat','package-overlap','possible-match','qualifier-conflict'].includes(flag.type))).length;
   const billTotal = normalizedRows.reduce((sum, row) => sum + row.total, 0);
   return { items, summary:{ lineCount:items.length, billTotal, aboveRate, repeats, overlap, noReference, flagged }, context };
 }
@@ -190,6 +252,8 @@ export function buildQuestions(audit) {
       if (flag.type === 'package-overlap') questions.push(
         'For “' + row.description + '”, please clarify whether it is separately chargeable or was included in the applicable “' +
         match.item.name + '” package. Please point to the relevant package inclusion or separate order.');
+      if (flag.type === 'qualifier-conflict') questions.push(
+        'For “' + row.description + '”, please confirm the exact test qualifier (fasting, post-prandial, random or timed) and provide the matching tariff entry. The tool deliberately did not compare a differently qualified reference.');
       if (flag.type === 'possible-match') questions.push(
         'Please confirm the exact service represented by “' + row.description + '”. The closest reference match is “' +
         match.item.name + '”, but the descriptions are not identical.');
