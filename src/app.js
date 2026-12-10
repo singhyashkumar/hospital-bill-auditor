@@ -3,7 +3,7 @@ import { analyzeBill, buildLetter, buildQuestions } from './audit-engine.js';
 import { parseBillText } from './bill-parser.js';
 
 const $ = (selector) => document.querySelector(selector);
-const state = { rows: [], audit: null, tesseractWorker: null, processingToken: 0, progressCallback: () => {} };
+const state = { rows: [], audit: null, confirmedMatches: {}, tesseractWorker: null, processingToken: 0, progressCallback: () => {} };
 const els = {
   file: $('#billFile'), drop: $('#dropZone'), status: $('#fileStatus'),
   progress: $('#progressWrap'), progressBar: $('#progressBar'), progressText: $('#progressText'),
@@ -146,6 +146,7 @@ async function processFile(file) {
 }
 function newId() { return 'line-' + Date.now() + '-' + Math.random().toString(16).slice(2, 7); }
 function addRow(row = { description:'', quantity:1, total:'', date:'' }) {
+  state.confirmedMatches = {};
   state.rows.push({ id:newId(), ...row });
   renderRows();
 }
@@ -192,13 +193,15 @@ function renderResults(audit) {
   ).join('');
   $('#resultsSummary').textContent = summary.lineCount + ' entries reviewed · ' + money(summary.billTotal) +
     ' total across entered lines. This report is a prompt for verification, not a verdict.';
-  const icons = { 'above-rate':'₹', repeat:'↻', 'package-overlap':'⊕', 'possible-match':'?', 'no-rate':'—', unmatched:'⌕', context:'i', 'rate-ok':'✓' };
+  const icons = { 'above-rate':'₹', repeat:'↻', 'package-overlap':'⊕', 'possible-match':'?', 'qualifier-conflict':'!', 'no-rate':'—', unmatched:'⌕', context:'i', 'rate-ok':'✓' };
   els.findings.innerHTML = audit.items.map((entry) => {
     const benchmark = entry.match.matchLevel === 'matched' ? entry.match.item : null;
     const alert = entry.flags.some((flag) => flag.level === 'alert');
     const good = entry.flags.some((flag) => flag.level === 'good');
-    const meta = benchmark ? benchmark.code + ' · ' + Math.round(entry.match.score * 100) + '% match' :
-      Math.round(entry.match.score * 100) + '% closest text match';
+    const meta = entry.match.item
+      ? entry.match.item.code + ' · ' + Math.round(entry.match.score * 100) + '% ' +
+        (entry.match.userConfirmed ? 'user-confirmed' : entry.match.matchLevel === 'possible' ? 'possible match' : 'match')
+      : Math.round(entry.match.score * 100) + '% closest text match';
     const priceFlag = entry.flags.find((flag) => flag.type === 'above-rate' || flag.type === 'rate-ok');
     const explanationFlags = entry.flags.filter((flag) => !['above-rate', 'rate-ok'].includes(flag.type));
     const details = explanationFlags.map((flag) => flag.title + '. ' + flag.detail).join(' ');
@@ -210,23 +213,50 @@ function renderResults(audit) {
     const questionText = questions.length
       ? questions.join(' ')
       : 'Please confirm that this service was provided, the quantity is correct and the billed amount follows the applicable tariff.';
-    const conclusion = priceFlag
-      ? '<div class="finding-conclusion ' + (priceFlag.type === 'above-rate' ? 'is-above' : 'is-within') + '">' +
+    const pendingMatch = entry.match.matchLevel === 'possible';
+    const qualifierConflict = Boolean(entry.match.qualifierMismatch);
+    const billedUnitRate = entry.row.quantity > 0 ? entry.row.total / entry.row.quantity : entry.row.total;
+    const unitComparison = priceFlag
+      ? '<span class="finding-unit-comparison">' + money(billedUnitRate) + ' per unit billed vs ' +
+        money(priceFlag.benchmarkRate) + ' per unit selected CGHS reference' +
+        (Number(entry.row.quantity) !== 1 ? ' · Quantity: ' + escapeHtml(entry.row.quantity) : '') + '</span>'
+      : '';
+    const conclusion = pendingMatch
+      ? '<div class="finding-conclusion is-pending">' +
         '<span class="finding-section-label">REVIEW CONCLUSION</span>' +
-        '<strong>' + (priceFlag.type === 'above-rate'
-          ? money(priceFlag.difference) + ' above the selected reference'
-          : 'At or below the selected reference') + '</strong>' +
-        '<span class="finding-reference-line">Selected CGHS reference: <b>' + money(priceFlag.expectedTotal) +
-        '</b> total · ' + money(priceFlag.benchmarkRate) + ' per unit</span>' +
-        '<small>This is a reference comparison, not proof of an incorrect charge or a universal private-hospital price cap.</small>' +
-        '</div>'
-      : '<div class="finding-conclusion is-unavailable">' +
-        '<span class="finding-section-label">REVIEW CONCLUSION</span>' +
-        '<strong>' + (benchmark ? 'No applicable reference rate to compare' : 'No close reference match found') + '</strong>' +
-        '<small>' + (benchmark
-          ? 'The selected reference could not be applied using the information and coverage available.'
-          : 'This description is not covered by the current reference subset.') + '</small>' +
-        '</div>';
+        '<strong>Possible match: please confirm</strong>' +
+        '<span class="finding-reference-line">Closest reference: <b>' + escapeHtml(entry.match.item.name) +
+        '</b> · ' + Math.round(entry.match.score * 100) + '% text match</span>' +
+        '<small>No price comparison has been made. Confirm only if this is the same service shown on the bill.</small>' +
+        '<button type="button" class="button button-primary button-small finding-match-confirm" data-confirm-match="' +
+        escapeHtml(entry.row.id) + '" data-match-code="' + escapeHtml(entry.match.item.code) +
+        '">Yes, same service — compare</button></div>'
+      : qualifierConflict
+        ? '<div class="finding-conclusion is-conflict">' +
+          '<span class="finding-section-label">REVIEW CONCLUSION</span>' +
+          '<strong>Not compared: test qualifier differs</strong>' +
+          '<span class="finding-reference-line">Closest reference: <b>' +
+          escapeHtml(entry.match.item?.name || 'No compatible reference') + '</b></span>' +
+          '<small>The bill and reference use different fasting, post-prandial, random or timed wording. BillCheck has not compared their prices.</small>' +
+          '</div>'
+      : priceFlag
+        ? '<div class="finding-conclusion ' + (priceFlag.type === 'above-rate' ? 'is-above' : 'is-within') + '">' +
+          '<span class="finding-section-label">REVIEW CONCLUSION</span>' +
+          '<strong>' + (priceFlag.type === 'above-rate'
+            ? money(priceFlag.difference) + ' above the selected reference (total difference)'
+            : 'At or below the selected reference') + '</strong>' +
+          '<span class="finding-reference-line">Selected CGHS reference: <b>' + money(priceFlag.expectedTotal) +
+          '</b> total · ' + money(priceFlag.benchmarkRate) + ' per unit</span>' +
+          unitComparison +
+          '<small>This is a reference comparison, not proof of an incorrect charge or a universal private-hospital price cap.</small>' +
+          '</div>'
+        : '<div class="finding-conclusion is-unavailable">' +
+          '<span class="finding-section-label">REVIEW CONCLUSION</span>' +
+          '<strong>' + (benchmark ? 'No applicable reference rate to compare' : 'No close reference match found') + '</strong>' +
+          '<small>' + (benchmark
+            ? 'The selected reference could not be applied using the information and coverage available.'
+            : 'This description is not covered by the current reference subset.') + '</small>' +
+          '</div>';
     const reference = benchmark
       ? '<p class="finding-source">Source: ' + escapeHtml(benchmark.name) + ' (' + escapeHtml(benchmark.code) +
         ') · CGHS ' + escapeHtml(audit.context.cityTier || '—') + ' category · Printed page ' +
@@ -245,6 +275,16 @@ function renderResults(audit) {
   els.results.hidden = false;
   els.results.scrollIntoView({ behavior:'smooth', block:'start' });
 }
+function getAuditContext() {
+  return {
+    cityTier: $('#cityTier').value,
+    accreditation: $('#accreditation').value,
+    billContext: $('#billContext').value,
+    treatmentDate: $('#treatmentDate').value,
+    eligibleBeneficiary: $('#eligibleBeneficiary').value,
+    empanelledHospital: $('#empanelledHospital').value,
+  };
+}
 function runAudit() {
   const validation = [];
   if (!state.rows.length) validation.push('Add at least one bill entry.');
@@ -260,18 +300,12 @@ function runAudit() {
     return;
   }
   els.validation.textContent = '';
-  const context = {
-    cityTier: $('#cityTier').value,
-    accreditation: $('#accreditation').value,
-    billContext: $('#billContext').value,
-    treatmentDate: $('#treatmentDate').value,
-    eligibleBeneficiary: $('#eligibleBeneficiary').value,
-    empanelledHospital: $('#empanelledHospital').value,
-  };
-  state.audit = analyzeBill(state.rows, context, BENCHMARKS);
+  const context = getAuditContext();
+  state.audit = analyzeBill(state.rows, context, BENCHMARKS, state.confirmedMatches);
   renderResults(state.audit);
 }
 function loadSample() {
+  state.confirmedMatches = {};
   state.processingToken++;
   els.file.value = '';
   hideProgress();
@@ -340,6 +374,7 @@ els.parse.addEventListener('click', () => {
     els.message.textContent = 'No clear line items found. Add them manually below.';
     return;
   }
+  state.confirmedMatches = {};
   state.rows = rows.map((row) => ({ id:newId(), ...row }));
   state.audit = null;
   renderRows();
@@ -352,6 +387,7 @@ els.table.addEventListener('input', (event) => {
   if (!input) return;
   const row = state.rows.find((item) => item.id === input.closest('tr')?.dataset.id);
   if (row) row[input.dataset.field] = input.value;
+  state.confirmedMatches = {};
   state.audit = null;
   els.results.hidden = true;
 });
@@ -359,12 +395,25 @@ els.table.addEventListener('click', (event) => {
   const button = event.target.closest('button[data-remove]');
   if (!button) return;
   state.rows = state.rows.filter((row) => row.id !== button.dataset.remove);
+  state.confirmedMatches = {};
   state.audit = null;
   renderRows();
   els.results.hidden = true;
 });
 $('#addLine').addEventListener('click', () => { state.audit = null; els.results.hidden = true; addRow(); });
 $('#runAudit').addEventListener('click', runAudit);
+els.findings.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-confirm-match]');
+  if (!button || !state.audit) return;
+  const rowId = button.dataset.confirmMatch;
+  const code = button.dataset.matchCode;
+  const entry = state.audit.items.find((item) => item.row.id === rowId);
+  if (!entry || entry.match.matchLevel !== 'possible' || entry.match.item?.code !== code) return;
+  state.confirmedMatches[rowId] = code;
+  state.audit = analyzeBill(state.rows, getAuditContext(), BENCHMARKS, state.confirmedMatches);
+  renderResults(state.audit);
+  showToast('Match confirmed by you. The selected reference comparison is now shown.');
+});
 $('#loadSample').addEventListener('click', loadSample);
 $('#printReport').addEventListener('click', () => window.print());
 $('#downloadCsv').addEventListener('click', downloadCsv);
