@@ -265,3 +265,59 @@ test('urine routine examination is a strong curated alias for the CGHS urine rou
   assert.equal(audit.items[0].match.matchLevel,'matched');
   assert.equal(audit.items[0].flags.find((flag)=>flag.type==='above-rate').benchmarkRate,100);
 });
+
+
+test('the 15-line fictional hospital bill parses cleanly and produces the expected audit states',()=>{
+  const documentText=[
+    'SUNRISE CITY HOSPITAL (FICTIONAL)',
+    '12 Test Road, Sample Nagar - 000000 | Ph: 00000 00000 | TEST DOCUMENT - NOT A REAL BILL',
+    'ITEMISED HOSPITAL BILL',
+    'Bill No: TEST-0001',
+    'Patient: Test Patient',
+    'Bill Date: 12/12/2026',
+    'UHID: XXXX-0000',
+    'Date of Service: 12/12/2026',
+    'Ward: General',
+    'Sr Description Qty Rate (Rs) Amount (Rs)',
+    '1 OPD Consultation - General Physician 1 500 500',
+    '2 Complete Blood Count (CBC) 1 450 450',
+    '3 Complete Blood Count (CBC) 1 450 450',
+    '4 Blood Glucose Fasting 1 150 150',
+    '5 Blood Glucose Postprandial 2 180 360',
+    '6 HbA1c 1 700 700',
+    '7 Lipid Profile 1 900 900',
+    '8 Serum Creatinine 1 300 300',
+    '9 Liver Function Test (LFT) 1 1200 1200',
+    '10 Thyroid Stimulating Hormone (TSH) 1 600 600',
+    '11 Urine Routine Examination 1 150 150',
+    '12 Sugar test (F) 1 180 180',
+    '13 MRI Brain Plain 1 6500 6500',
+    '14 Room Rent - General Ward (1 day) 1 2500 2500',
+    '15 Tab Paracetamol 500mg x 10 1 25 25',
+    'TOTAL Rs 14965.00',
+  ].join('\\n');
+
+  const rows=parseBillText(documentText);
+  assert.equal(rows.length,15);
+  assert.equal(rows.reduce((sum,row)=>sum+row.total,0),14965);
+  assert.equal(rows[0].description,'OPD Consultation - General Physician');
+  assert.equal(rows[1].description,'Complete Blood Count (CBC)');
+  assert.equal(rows[4].quantity,2);
+  assert.equal(rows[4].unitRate,180);
+  assert.equal(rows[4].total,360);
+  assert.equal(rows[14].description,'Tab Paracetamol 500mg x 10');
+  assert.ok(rows.every((row)=>!/^\\d{1,3}\\s+/.test(row.description)));
+
+  const informational={...validCghs,billContext:'informational'};
+  const audit=analyzeBill(rows,informational,BENCHMARKS);
+  const expectedCodes=['CN001','LB012','LB012','LB055','LB055','LB122','LB125','LB058','LB124',null,'LB001','LB055',null,null,null];
+  assert.deepEqual(audit.items.map((entry)=>entry.match.matchLevel==='none'?null:entry.match.item.code),expectedCodes);
+  assert.equal(audit.items[11].match.matchLevel,'possible');
+  assert.equal(audit.items[11].flags.some((flag)=>flag.type==='above-rate'),false);
+  assert.equal(audit.summary.aboveRate,10);
+  assert.equal(audit.summary.repeats,2);
+  assert.equal(audit.summary.noReference,4);
+  assert.ok(audit.items[0].flags.some((flag)=>flag.type==='context'));
+  assert.ok(!audit.items[3].flags.some((flag)=>flag.type==='repeat'));
+  assert.ok(!audit.items[4].flags.some((flag)=>flag.type==='repeat'));
+});
