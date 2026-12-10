@@ -200,7 +200,12 @@ function renderResults(audit) {
     const meta = benchmark ? benchmark.code + ' · ' + Math.round(entry.match.score * 100) + '% match' :
       Math.round(entry.match.score * 100) + '% closest text match';
     const priceFlag = entry.flags.find((flag) => flag.type === 'above-rate' || flag.type === 'rate-ok');
-    const details = entry.flags.map((flag) => flag.title + '. ' + flag.detail).join(' ');
+    const explanationFlags = entry.flags.filter((flag) => !['above-rate', 'rate-ok'].includes(flag.type));
+    const details = explanationFlags.map((flag) => flag.title + '. ' + flag.detail).join(' ');
+    const explanation = details
+      ? '<div class="finding-explanation"><span class="finding-section-label">WHY THIS APPEARS</span><p>' +
+        escapeHtml(details) + '</p></div>'
+      : '';
     const questions = buildQuestions({ items:[entry] });
     const questionText = questions.length
       ? questions.join(' ')
@@ -233,8 +238,7 @@ function renderResults(audit) {
       conclusion +
       '<div class="finding-question"><span class="finding-section-label">QUESTION TO ASK</span><p>' +
       escapeHtml(questionText) + '</p></div>' +
-      '<div class="finding-explanation"><span class="finding-section-label">WHY THIS APPEARS</span><p>' +
-      escapeHtml(details) + '</p></div>' +
+      explanation +
       reference + '<span class="finding-meta">' + escapeHtml(meta) + '</span></div></article>';
   }).join('') || '<p>No line items were available to review.</p>';
   syncLetter();
