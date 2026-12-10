@@ -57,10 +57,12 @@ function stripSerialColumn(rows) {
 
   if (!sequenceLooksLikeSerials) return rows;
 
-  return rows.map((row) => ({
-    ...row,
-    description:row.description.replace(serialPrefix, '').trim(),
-  }));
+  return rows.map((row) => {
+    const match = row.description.match(serialPrefix);
+    return match
+      ? { ...row, serialNumber:match[1], description:row.description.replace(serialPrefix, '').trim() }
+      : row;
+  });
 }
 
 export function parseBillText(rawText = '') {
