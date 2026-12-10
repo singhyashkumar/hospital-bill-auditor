@@ -43,7 +43,7 @@ function stripSerialColumn(rows: BillRow[]): BillRow[] {
   const markers = rows.map((row, index) => {
     const match = row.description.match(serialPrefix);
     return match ? { index, number:Number(match[1]) } : null;
-  }).filter(Boolean);
+  }).filter((marker): marker is { index: number; number: number } => marker !== null);
 
   if (rows.length < 3 || markers.length < 3 || markers.length / rows.length < 0.6) return rows;
 
@@ -87,7 +87,7 @@ export function parseBillText(rawText: string = ''): BillRow[] {
       continue;
     }
 
-    if (isContinuationLine(line, previousRow)) {
+    if (previousRow && isContinuationLine(line, previousRow)) {
       const continuation = line.replace(/^[-•·]+\s*/, '').trim();
       if (continuation) previousRow.description = (previousRow.description + ' ' + continuation).replace(/\s+/g, ' ').trim();
       continue;
