@@ -1,14 +1,14 @@
 function numberFrom(value) {
-  const parsed = Number(String(value).replace(/,/g, '').replace(/[₹\\s]/g, '').replace(/^Rs\\.?/i, ''));
+  const parsed = Number(String(value).replace(/,/g, '').replace(/[₹\s]/g, '').replace(/^Rs\.?/i, ''));
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-const ignoredLine = /^(?:sub\\s*total|total|grand total|gst|cgst|sgst|igst|tax(?:es)?|discount|round off|amount payable|balance|paid|payment|tax invoice|invoice no|bill no|date|patient name|patient id|doctor name|hospital name|address|phone|page|continued|printed by|terms|signature|thank you)\\b/i;
-const headingLine = /^(?:item(?: description)?|particulars|description|service name|qty|quantity|rate|unit rate|amount|total amount|sr\\.?\\s*(?:no\\.?|number)?|serial(?: no\\.?| number)?)\\b/i;
-const serialPrefix = /^\\s*(\\d{1,3})\\s*[.)\\-:]?\\s+(?=[A-Za-z(]|\\d+\\s+[A-Za-z])/;
+const ignoredLine = /^(?:sub\s*total|total|grand total|gst|cgst|sgst|igst|tax(?:es)?|discount|round off|amount payable|balance|paid|payment|tax invoice|invoice no|bill no|date|patient name|patient id|doctor name|hospital name|address|phone|page|continued|printed by|terms|signature|thank you)\b/i;
+const headingLine = /^(?:item(?: description)?|particulars|description|service name|qty|quantity|rate|unit rate|amount|total amount|sr\.?\s*(?:no\.?|number)?|serial(?: no\.?| number)?)\b/i;
+const serialPrefix = /^\s*(\d{1,3})\s*[.)\-:]?\s+(?=[A-Za-z(]|\d+\s+[A-Za-z])/;
 
 function parseRowLine(line) {
-  const full = line.match(/^(.+?)\\s{1,}(\\d+(?:\\.\\d+)?)\\s+(?:₹|rs\\.?\\s*)?([\\d,]+(?:\\.\\d{1,2})?)\\s+(?:₹|rs\\.?\\s*)?([\\d,]+(?:\\.\\d{1,2})?)$/i);
+  const full = line.match(/^(.+?)\s{1,}(\d+(?:\.\d+)?)\s+(?:₹|rs\.?\s*)?([\d,]+(?:\.\d{1,2})?)\s+(?:₹|rs\.?\s*)?([\d,]+(?:\.\d{1,2})?)$/i);
   if (full) {
     const description = full[1].trim();
     const quantity = Number(full[2]);
@@ -19,7 +19,7 @@ function parseRowLine(line) {
     }
   }
 
-  const amount = line.match(/^(.+?)\\s{1,}(?:₹|rs\\.?\\s*)?([\\d,]+(?:\\.\\d{1,2})?)$/i);
+  const amount = line.match(/^(.+?)\s{1,}(?:₹|rs\.?\s*)?([\d,]+(?:\.\d{1,2})?)$/i);
   if (amount) {
     const description = amount[1].trim();
     const total = numberFrom(amount[2]);
@@ -33,7 +33,7 @@ function parseRowLine(line) {
 function isContinuationLine(line, previousRow) {
   if (!previousRow || line.length < 3 || line.length > 220) return false;
   if (ignoredLine.test(line) || headingLine.test(line) || serialPrefix.test(line)) return false;
-  if (!/[a-z]/i.test(line) || /^[\\d\\s₹.,/-]+$/.test(line)) return false;
+  if (!/[a-z]/i.test(line) || /^[\d\s₹.,/-]+$/.test(line)) return false;
   return true;
 }
 
@@ -67,8 +67,8 @@ export function parseBillText(rawText = '') {
   const rows = [];
   let previousRow = null;
 
-  for (const sourceLine of String(rawText).split(/\\r?\\n/)) {
-    const line = sourceLine.replace(/[|]/g, ' ').replace(/\\s+/g, ' ').trim();
+  for (const sourceLine of String(rawText).split(/\r?\n/)) {
+    const line = sourceLine.replace(/[|]/g, ' ').replace(/\s+/g, ' ').trim();
     if (!line) continue;
 
     if (ignoredLine.test(line) || headingLine.test(line)) {
@@ -84,8 +84,8 @@ export function parseBillText(rawText = '') {
     }
 
     if (isContinuationLine(line, previousRow)) {
-      const continuation = line.replace(/^[-•·]+\\s*/, '').trim();
-      if (continuation) previousRow.description = (previousRow.description + ' ' + continuation).replace(/\\s+/g, ' ').trim();
+      const continuation = line.replace(/^[-•·]+\s*/, '').trim();
+      if (continuation) previousRow.description = (previousRow.description + ' ' + continuation).replace(/\s+/g, ' ').trim();
       continue;
     }
 
