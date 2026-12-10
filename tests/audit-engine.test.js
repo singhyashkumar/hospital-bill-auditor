@@ -253,3 +253,15 @@ test('Sugar test (F) is a possible fasting-glucose match and waits for confirmat
   assert.ok(audit.items[0].flags.some((flag)=>flag.type==='possible-match'));
   assert.equal(audit.items[0].flags.some((flag)=>flag.type==='above-rate'),false);
 });
+
+
+test('urine routine examination is a strong curated alias for the CGHS urine routine row',()=>{
+  const match=findBestMatch('Urine Routine Examination',BENCHMARKS);
+  assert.equal(match.item.code,'LB001');
+  assert.equal(match.score,1);
+  const audit=analyzeBill([
+    {description:'Urine Routine Examination',quantity:1,total:150},
+  ],validCghs,BENCHMARKS);
+  assert.equal(audit.items[0].match.matchLevel,'matched');
+  assert.equal(audit.items[0].flags.find((flag)=>flag.type==='above-rate').benchmarkRate,100);
+});
