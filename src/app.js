@@ -157,7 +157,7 @@ function renderRows() {
     els.table.innerHTML = state.rows.map((row) =>
       '<tr data-id="' + escapeHtml(row.id) + '">' +
       '<td><div class="line-description-wrap">' +
-      (row.serialNumber != null && row.serialNumber !== '' ? '<span class="line-serial">Sr. No. ' + escapeHtml(row.serialNumber) + '</span>' : '') +
+      (row.serialNumber != null && row.serialNumber !== '' ? '<span class="line-serial" aria-label="Serial number ' + escapeHtml(row.serialNumber) + '" title="Serial number ' + escapeHtml(row.serialNumber) + '">' + escapeHtml(row.serialNumber) + '.</span>' : '') +
       '<input aria-label="Item or service" data-field="description" value="' + escapeHtml(row.description) + '" placeholder="e.g. Complete blood count" /></div></td>' +
       '<td><input aria-label="Quantity" data-field="quantity" inputmode="decimal" type="number" min="0.01" step="0.01" value="' + escapeHtml(row.quantity) + '" /></td>' +
       '<td><input aria-label="Billed total" data-field="total" inputmode="decimal" type="number" min="0" step="0.01" value="' + escapeHtml(row.total) + '" placeholder="0.00" /></td>' +
@@ -274,7 +274,7 @@ function renderResults(audit) {
     return '<article class="finding"><span class="finding-icon ' + (alert ? 'alert' : good ? 'good' : 'info') + '">' +
       (icons[entry.flags[0]?.type] || 'i') + '</span><div class="finding-content">' +
       '<h4>' + (entry.row.serialNumber != null && entry.row.serialNumber !== ''
-        ? '<span class="finding-serial">Sr. No. ' + escapeHtml(entry.row.serialNumber) + '</span>' : '') +
+        ? '<span class="finding-serial" aria-label="Serial number ' + escapeHtml(entry.row.serialNumber) + '" title="Serial number ' + escapeHtml(entry.row.serialNumber) + '">' + escapeHtml(entry.row.serialNumber) + '.</span>' : '') +
         escapeHtml(entry.row.description) + '</h4>' +
       '<div class="finding-billed-price"><span>HOSPITAL BILLED</span><strong>' + money(entry.row.total) + '</strong></div>' +
       conclusion +
