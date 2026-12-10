@@ -1,4 +1,4 @@
-import type { AuditContext, AuditFlag, AuditReport, BenchmarkItem, BillRow, MatchResult } from './types.js';
+import type { AuditContext, AuditFlag, AuditItem, AuditReport, BenchmarkItem, BillRow, MatchResult } from './types.js';
 
 export function normalizeText(value: string = ''): string {
   return String(value).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
@@ -174,7 +174,7 @@ export function analyzeBill(rows: BillRow[], context: AuditContext, benchmarks: 
         type:'qualifier-conflict', level:'info', title:'Test qualifier does not match the reference',
         detail:'The bill description includes a fasting, post-prandial, random or timed qualifier that differs from the closest reference wording. No price comparison was made. Check the exact test with the hospital.',
       });
-    } else if (match.matchLevel === 'possible') {
+    } else if (match.matchLevel === 'possible' && match.item) {
       flags.push({
         type:'possible-match', level:'info', title:'Possible reference match — confirm the item',
         detail:'Closest starter reference: ' + (match.item?.name ?? 'the selected reference') + ' (' + Math.round(match.score * 100) +
