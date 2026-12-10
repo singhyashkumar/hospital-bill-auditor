@@ -199,15 +199,30 @@ function renderResults(audit) {
     const good = entry.flags.some((flag) => flag.level === 'good');
     const meta = benchmark ? benchmark.code + ' · ' + Math.round(entry.match.score * 100) + '% match' :
       Math.round(entry.match.score * 100) + '% closest text match';
+    const priceFlag = entry.flags.find((flag) => flag.type === 'above-rate' || flag.type === 'rate-ok');
     const details = entry.flags.map((flag) => flag.title + '. ' + flag.detail).join(' ');
     const reference = benchmark
       ? '<p class="finding-source">Reference: ' + escapeHtml(benchmark.name) + ' (' + escapeHtml(benchmark.code) +
         ') · CGHS ' + escapeHtml(audit.context.cityTier || '—') + ' category · Printed page ' +
         escapeHtml(benchmark.page?.[audit.context.cityTier] ?? '—') + '.</p>' : '';
+    const priceComparison = priceFlag
+      ? '<div class="finding-price-row"><div class="finding-reference-price"><span>SELECTED CGHS REFERENCE</span><strong>' +
+        money(priceFlag.expectedTotal) + '</strong><small>' + money(priceFlag.benchmarkRate) + ' per unit · ' +
+        escapeHtml(String(entry.row.quantity)) + ' unit' + (Number(entry.row.quantity) === 1 ? '' : 's') + '</small></div>' +
+        '<span class="finding-price-status ' + (priceFlag.type === 'above-rate' ? 'is-above' : 'is-within') + '">' +
+        (priceFlag.type === 'above-rate'
+          ? money(priceFlag.difference) + ' above reference'
+          : 'At or below reference') + '</span></div>'
+      : '<div class="finding-price-row"><div class="finding-reference-price is-unavailable"><span>REFERENCE STATUS</span><strong>' +
+        (benchmark ? 'Not compared' : 'No close match') + '</strong><small>' +
+        (benchmark ? 'No applicable CGHS rate was available for this selection.' : 'This description did not match a loaded reference item.') +
+        '</small></div></div>';
     return '<article class="finding"><span class="finding-icon ' + (alert ? 'alert' : good ? 'good' : 'info') + '">' +
-      (icons[entry.flags[0]?.type] || 'i') + '</span><div><h4>' + escapeHtml(entry.row.description) + ' · ' +
-      money(entry.row.total) + '</h4><p>' + escapeHtml(details) + '</p>' + reference +
-      '</div><span class="finding-meta">' + escapeHtml(meta) + '</span></article>';
+      (icons[entry.flags[0]?.type] || 'i') + '</span><div class="finding-content">' +
+      '<div class="finding-heading"><h4>' + escapeHtml(entry.row.description) + '</h4>' +
+      '<div class="finding-billed-price"><span>HOSPITAL BILLED</span><strong>' + money(entry.row.total) + '</strong></div></div>' +
+      priceComparison + '<p class="finding-details">' + escapeHtml(details) + '</p>' + reference +
+      '<span class="finding-meta">' + escapeHtml(meta) + '</span></div></article>';
   }).join('') || '<p>No line items were available to review.</p>';
   syncLetter();
   els.results.hidden = false;
