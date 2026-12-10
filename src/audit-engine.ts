@@ -1,4 +1,6 @@
-export function normalizeText(value = '') {
+import type { AuditContext, AuditFlag, AuditReport, BenchmarkItem, BillRow, MatchResult } from './types.js';
+
+export function normalizeText(value: string = ''): string {
   return String(value).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
 }
@@ -7,7 +9,7 @@ const STOP_WORDS = new Set([
   'doctor','physician','test','tests',
 ]);
 
-function extractQualifiers(value = '') {
+function extractQualifiers(value: string = ''): Set<string> {
   const text = normalizeText(value).replace(/\b(sugar|glucose)\s+test\s+f\b/g, '$1 fasting');
   const qualifiers = new Set();
   if (/\b(?:fasting|fbs)\b/.test(text)) qualifiers.add('fasting');
@@ -17,13 +19,13 @@ function extractQualifiers(value = '') {
   return qualifiers;
 }
 
-function qualifiersAgree(left, right) {
+function qualifiersAgree(left: string, right: string): boolean {
   const a = extractQualifiers(left);
   const b = extractQualifiers(right);
   return a.size === b.size && [...a].every((qualifier) => b.has(qualifier));
 }
 
-function matchingTokens(value = '') {
+function matchingTokens(value: string = ''): Set<string> {
   const original = normalizeText(value)
     .replace(/\b(sugar|glucose)\s+test\s+f\b/g, '$1 fasting')
     .replace(/\bglucose\b/g, 'sugar');
@@ -54,7 +56,7 @@ function matchingTokens(value = '') {
   return new Set(expanded.split(' ').filter((token) => token.length > 1 && !STOP_WORDS.has(token)));
 }
 
-export function similarity(left, right) {
+export function similarity(left: string, right: string): number {
   const a = matchingTokens(left);
   const b = matchingTokens(right);
   if (!a.size || !b.size) return 0;
@@ -64,7 +66,7 @@ export function similarity(left, right) {
   return (2 * common) / (a.size + b.size);
 }
 
-export function findBestMatch(description, benchmarks) {
+export function findBestMatch(description: string, benchmarks: BenchmarkItem[]): MatchResult {
   let bestCompatible = null;
   let bestAny = null;
 
@@ -83,7 +85,7 @@ export function findBestMatch(description, benchmarks) {
   return bestCompatible || bestAny || { item:null, score:0, candidate:'', qualifierMismatch:false };
 }
 
-function matchingItem(row, benchmarks, confirmedMatches = {}) {
+function matchingItem(row: BillRow, benchmarks: BenchmarkItem[], confirmedMatches: Record<string, string> = {}): MatchResult {
   const best = findBestMatch(row.description, benchmarks);
   if (!best.item) return { ...best, matchLevel:'none' };
   if (best.qualifierMismatch) return { ...best, matchLevel:'none' };
@@ -94,7 +96,7 @@ function matchingItem(row, benchmarks, confirmedMatches = {}) {
   if (best.score >= 0.55) return { ...best, matchLevel:'possible', userConfirmed:false };
   return { ...best, matchLevel:'none', userConfirmed:false };
 }
-export function getApplicableRate(item, context) {
+export function getApplicableRate(item: BenchmarkItem, context: AuditContext): number | null {
   if (item.compareDisabled) return null;
   if (context.billContext === 'pmjay') return null;
   if (!context.treatmentDate || context.treatmentDate < '2025-10-13') return null;
@@ -106,7 +108,7 @@ export function getApplicableRate(item, context) {
   const rate = tierRates[context.accreditation];
   return Number.isFinite(rate) ? rate : null;
 }
-export function analyzeBill(rows, context, benchmarks, confirmedMatches = {}) {
+export function analyzeBill(rows: BillRow[], context: AuditContext, benchmarks: BenchmarkItem[], confirmedMatches: Record<string, string> = {}): AuditReport {
   const normalizedRows = rows.map((row, index) => ({
     ...row,
     id: row.id ?? 'row-' + (index + 1),
@@ -117,7 +119,7 @@ export function analyzeBill(rows, context, benchmarks, confirmedMatches = {}) {
   }));
   const items = normalizedRows.map((row) => {
     const match = matchingItem(row, benchmarks, confirmedMatches);
-    const flags = [];
+    const flags: AuditFlag[] = [];
     if (match.matchLevel === 'matched') {
       const benchmarkRate = getApplicableRate(match.item, context);
       if (benchmarkRate === null) {
@@ -235,10 +237,10 @@ export function analyzeBill(rows, context, benchmarks, confirmedMatches = {}) {
   const billTotal = normalizedRows.reduce((sum, row) => sum + row.total, 0);
   return { items, summary:{ lineCount:items.length, billTotal, aboveRate, repeats, overlap, noReference, flagged }, context };
 }
-export function roundMoney(value) {
+export function roundMoney(value: number): number {
   return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 }
-export function buildQuestions(audit) {
+export function buildQuestions(audit: AuditReport): string[] {
   const questions = [];
   for (const { row, match, flags } of audit.items) {
     for (const flag of flags) {
@@ -263,7 +265,7 @@ export function buildQuestions(audit) {
   }
   return [...new Set(questions)];
 }
-export function buildLetter({ hospitalName = '', billNumber = '', questions = [] } = {}) {
+export function buildLetter({ hospitalName = '', billNumber = '', questions = [] }: { hospitalName?: string; billNumber?: string; questions?: string[] } = {}): string {
   const hospital = hospitalName.trim() || '[Hospital name]';
   const bill = billNumber.trim() || '[Bill / invoice number]';
   const questionLines = questions.length

@@ -14,5 +14,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: npm install --no-audit --no-fund
       - run: npm test
-      - run: node --check src/app.js && node --check src/audit-engine.js && node --check src/benchmark-data.js && node --check src/bill-parser.js
+      - run: npm run typecheck
+      - run: npm run build

@@ -17,16 +17,19 @@
 
 ## Start locally
 
-No build step is required. Use a local static server because the app uses JavaScript modules:
+The browser application is authored in TypeScript and compiled to the static files deployed by GitHub Pages. Install the pinned development tools, build the site and serve the generated output:
 
 ```bash
-python3 -m http.server 4173
+npm install
+npm run build
+npm run serve
 ```
 
-Open <http://localhost:4173> in a modern browser. Run the automated rule tests with:
+Open <http://localhost:4173> in a modern browser. Run the automated rule tests and TypeScript checks with:
 
 ```bash
 npm test
+npm run typecheck
 ```
 
 The first use of OCR or PDF parsing requires an internet connection to load PDF.js or Tesseract.js library code from their public CDNs. The file itself is processed in the browser and is not posted to those services.
@@ -47,15 +50,18 @@ Hospital bills can contain sensitive health and identity information. Redact nam
 
 ## Pages deployment
 
-The repository includes a GitHub Actions workflow at `.github/workflows/pages.yml`. In the repository's **Settings → Pages**, select **GitHub Actions** as the build and deployment source if it is not already selected. A push to `main` or a manual workflow dispatch then publishes the static website. The site uses relative asset paths and is designed to work under a GitHub Pages project URL.
+The repository includes a GitHub Actions workflow at `.github/workflows/pages.yml`. It installs the pinned TypeScript toolchain, compiles the browser modules, stages the existing HTML, CSS and assets in `dist/`, then publishes that folder. In the repository's **Settings → Pages**, select **GitHub Actions** as the build and deployment source if it is not already selected. A push to `main` or a manual workflow dispatch then publishes the static website. The site uses relative asset paths and is designed to work under a GitHub Pages project URL.
 
 ## Project structure
 
 - `index.html` — accessible landing page, bill-review workspace and explanatory content.
-- `src/app.js` — browser upload/OCR flow, editable line items and report interactions.
-- `src/audit-engine.js` — matching, conditional rate comparison and finding/question generation.
-- `src/benchmark-data.js` — versioned, limited CGHS starter data.
-- `src/bill-parser.js` — conservative bill-text row parser.
+- `src/app.ts` — browser upload/OCR flow, editable line items and report interactions.
+- `src/audit-engine.ts` — typed matching, conditional rate comparison and finding/question generation.
+- `src/benchmark-data.ts` — versioned, limited CGHS starter data.
+- `src/bill-parser.ts` — typed conservative bill-text row parser.
+- `src/types.ts` — shared bill, benchmark, context and audit result types.
+- `tsconfig.json` — browser-targeted TypeScript compiler configuration.
+- `dist/` — generated static site output; do not edit by hand.
 - `tests/` — automated tests for matching, applicability and audit rules.
 - `docs/` — data provenance, privacy, disclaimer, data dictionary, benchmark pipeline and project status.
 - `assets/` — original vector illustrations used by the UI.
