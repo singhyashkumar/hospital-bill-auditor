@@ -336,10 +336,15 @@ function loadSample() {
 }
 function downloadCsv() {
   if (!state.audit) return;
-  const rows = [['Description','Quantity','Billed total INR','Bill date','Matched reference','Reference code','Match score','Flags']];
+  const rows = [['Description','Quantity','Billed total INR','Bill date','Reference candidate / confirmed match','Reference code','Match confidence %','Match status','Flags']];
   for (const entry of state.audit.items) {
+    const matchStatus = entry.match.userConfirmed ? 'User confirmed'
+      : entry.match.matchLevel === 'matched' ? 'Automatic strong match'
+      : entry.match.matchLevel === 'possible' ? 'Possible — unconfirmed'
+      : entry.match.qualifierMismatch ? 'Qualifier conflict — not compared'
+      : 'No close match';
     rows.push([entry.row.description,entry.row.quantity,entry.row.total,entry.row.date,
-      entry.match.item?.name || '',entry.match.item?.code || '',Math.round(entry.match.score * 100),
+      entry.match.item?.name || '',entry.match.item?.code || '',Math.round(entry.match.score * 100),matchStatus,
       entry.flags.map((flag) => flag.title).join('; ')]);
   }
   const safeCell = (cell) => {
