@@ -2599,3 +2599,46 @@ body {
     font-size: 10px;
   }
 }
+
+/* Confidence-gated matches and explicit unit-price comparison. */
+.finding-unit-comparison {
+  display: block;
+  padding: 10px 12px;
+  border: 1px solid #d7e9e2;
+  border-radius: 10px;
+  background: #eff7f3;
+  color: #28594f;
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 750;
+}
+.finding-conclusion.is-pending {
+  border-color: #cddfe9;
+  border-left-color: #4c91aa;
+  background: #f0f7fb;
+}
+.finding-conclusion.is-pending > strong {
+  color: #285c70;
+}
+.finding-conclusion.is-conflict {
+  border-color: #dce5e7;
+  border-left-color: #6b8792;
+  background: #f3f7f8;
+}
+.finding-conclusion.is-conflict > strong {
+  color: #365e6b;
+}
+.finding-match-confirm {
+  justify-self: start;
+  margin-top: 5px;
+}
+@media (max-width: 600px) {
+  .finding-unit-comparison {
+    padding: 9px 10px;
+    font-size: 12px;
+  }
+  .finding-match-confirm {
+    width: 100%;
+    justify-content: center;
+  }
+}
