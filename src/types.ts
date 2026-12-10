@@ -7,7 +7,7 @@ export interface BillRow {
   serialNumber?: string | number;
   description: string;
   quantity: number;
-  total: number;
+  total: number | string;
   unitRate?: number;
   date?: string;
   [field: string]: unknown;

@@ -152,7 +152,7 @@ async function processFile(file?: File | null): Promise<void> {
 function newId(): string { return 'line-' + Date.now() + '-' + Math.random().toString(16).slice(2, 7); }
 function addRow(row: Partial<BillRow> = {}): void {
   state.confirmedMatches = {};
-  state.rows.push({ id:newId(), description:'', quantity:1, total:0, date:'', ...row, total:Number(row.total ?? 0) });
+  state.rows.push({ id:newId(), description:'', quantity:1, total:'', date:'', ...row });
   renderRows();
 }
 function renderRows() {
