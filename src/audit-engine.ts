@@ -197,8 +197,9 @@ export function analyzeBill(rows: BillRow[], context: AuditContext, benchmarks: 
       ? 'code:' + matchedCode + ':qualifiers:' + qualifierKey
       : 'text:' + normalizeText(entry.row.description);
     if (!key || key === 'text:') continue;
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(entry);
+    const group = groups.get(key);
+    if (group) group.push(entry);
+    else groups.set(key, [entry]);
   }
   for (const group of groups.values()) {
     if (group.length > 1) {
