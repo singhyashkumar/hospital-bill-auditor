@@ -193,6 +193,10 @@ export function buildQuestions(audit) {
       if (flag.type === 'possible-match') questions.push(
         'Please confirm the exact service represented by “' + row.description + '”. The closest reference match is “' +
         match.item.name + '”, but the descriptions are not identical.');
+      if (flag.type === 'no-rate') questions.push(
+        'For “' + row.description + '”, please share the applicable tariff and explain which scheme, city category, hospital status, ward entitlement and treatment-date rules were used. The available reference could not be applied in this review.');
+      if (flag.type === 'unmatched') questions.push(
+        'For “' + row.description + '”, please provide the exact service/item code, detailed description, unit rate, quantity basis and the tariff or package term supporting the charge. This item is not covered by the current public reference subset.');
     }
   }
   return [...new Set(questions)];
