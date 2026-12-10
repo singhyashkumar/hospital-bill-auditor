@@ -9,14 +9,14 @@ Last source review: 10 December 2026. This is not a guarantee that every later i
 - Document date: 3 October 2025.
 - Effective date: 13 October 2025.
 - Source copy used for transcription: [CGHS rate-list PDF (331-page merged document)](https://dtl.gov.in/WriteReadData/userfiles/file/CGHS%20rate%20list%202025_merged.pdf).
-- Tier I (X) selected rows: printed page 7, table headed “CGHS rates for Tier I (X City)”.
-- Tier III (Z) selected rows: printed page 214, table headed “CGHS rates for Tier III (Z City)”.
+- Tier I (X) selected rows: printed pages 7–12, table headed “CGHS rates for Tier I (X City)”.
+- Tier III (Z) selected rows: printed pages 215–219, table headed “CGHS rates for Tier III (Z City)”.
 
 The Office Memorandum states the revised rates apply to healthcare services availed at CGHS-empanelled healthcare organisations and eligible CGHS medical reimbursement claims. The schedule has conditions relating to city classification, provider accreditation/type and ward entitlement. Consultation and investigation rates are stated to remain uniform irrespective of ward entitlement. Do not remove the other applicability conditions when interpreting a rate.
 
 ### Coverage in this repository
 
-The app seeds 24 selected schedule entries: 3 consultations and 21 laboratory-investigation entries. It records selected Tier I (X) and Tier III (Z) values where transcribed. Tier II (Y) is not inferred. Package procedures, surgery, consumables, medicines, most investigations and other schemes are not represented.
+The app seeds 129 selected schedule entries: 3 consultations and 126 laboratory-investigation entries. It records selected Tier I (X) and Tier III (Z) values where transcribed. Tier II (Y) is not inferred. Package procedures, surgery, consumables, medicines, most investigations and other schemes are not represented.
 
 This is a limited starter subset, not the full CGHS schedule. Later CGHS instructions can revise individual treatment/device ceilings or add special conditions without replacing every consultation or laboratory entry. The app preserves source version and effective date, but operators still need to check for item-specific updates before relying on an entry.
 
