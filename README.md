@@ -33,7 +33,7 @@ The first use of OCR or PDF parsing requires an internet connection to load PDF.
 
 ## Benchmark data: scope and limits
 
-The bundled data contains **24 selected CGHS consultation and laboratory rows** transcribed from the revised CGHS schedule notified on 3 October 2025 and effective from 13 October 2025. It includes selected Tier I (X) and Tier III (Z) values. Tier II (Y), most investigations, procedures, inpatient packages, surgeries, consumables, medicines and other schemes are not included.
+The bundled data contains **129 selected CGHS consultation and laboratory rows (3 consultation entries and 126 laboratory entries)** transcribed from the revised CGHS schedule notified on 3 October 2025 and effective from 13 October 2025. It includes selected Tier I (X) and Tier III (Z) values. Tier II (Y), most investigations, procedures, inpatient packages, surgeries, consumables, medicines and other schemes are not included.
 
 CGHS schedule applicability depends on the scheme and reimbursement context and can depend on city classification, hospital empanelment, accreditation/type, ward entitlement, package inclusions, beneficiary status and treatment date. CGHS rates are not universal price caps for private/self-pay treatment. A rate difference is presented as a prompt to verify the relevant conditions, never as a verdict. The app does not substitute CGHS rates for AB-PMJAY/Ayushman Bharat rates.
 
