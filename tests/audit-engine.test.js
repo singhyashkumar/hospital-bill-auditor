@@ -227,3 +227,29 @@ test('possible matches are not price-compared until the user confirms the servic
   assert.equal(comparison.expectedTotal,600);
   assert.equal(comparison.difference,1200);
 });
+
+
+test('fasting and post-prandial glucose are not flagged as repeat entries',()=>{
+  const audit=analyzeBill([
+    {description:'Blood Glucose Fasting',quantity:1,total:150},
+    {description:'Blood Glucose Postprandial',quantity:2,total:360},
+  ],validCghs,BENCHMARKS);
+  assert.equal(audit.items[0].match.item.code,'LB055');
+  assert.equal(audit.items[1].match.item.code,'LB055');
+  assert.equal(audit.items[0].match.matchLevel,'matched');
+  assert.equal(audit.items[1].match.matchLevel,'matched');
+  assert.ok(!audit.items[0].flags.some((flag)=>flag.type==='repeat'));
+  assert.ok(!audit.items[1].flags.some((flag)=>flag.type==='repeat'));
+  assert.equal(audit.items[0].flags.find((flag)=>flag.type==='above-rate').benchmarkRate,40);
+  assert.equal(audit.items[1].flags.find((flag)=>flag.type==='above-rate').expectedTotal,80);
+});
+
+test('Sugar test (F) is a possible fasting-glucose match and waits for confirmation',()=>{
+  const audit=analyzeBill([
+    {id:'sugar-f',description:'Sugar test (F)',quantity:1,total:180},
+  ],validCghs,BENCHMARKS);
+  assert.equal(audit.items[0].match.item.code,'LB055');
+  assert.equal(audit.items[0].match.matchLevel,'possible');
+  assert.ok(audit.items[0].flags.some((flag)=>flag.type==='possible-match'));
+  assert.equal(audit.items[0].flags.some((flag)=>flag.type==='above-rate'),false);
+});
