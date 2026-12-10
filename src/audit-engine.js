@@ -104,12 +104,6 @@ export function getApplicableRate(item, context) {
   const rate = tierRates[context.accreditation];
   return Number.isFinite(rate) ? rate : null;
 }
-function matchingItem(row, benchmarks) {
-  const best = findBestMatch(row.description, benchmarks);
-  if (best.score >= .78) return { ...best, matchLevel:'matched' };
-  if (best.score >= .55) return { ...best, matchLevel:'possible' };
-  return { ...best, matchLevel:'none' };
-}
 export function analyzeBill(rows, context, benchmarks, confirmedMatches = {}) {
   const normalizedRows = rows.map((row, index) => ({
     ...row,
