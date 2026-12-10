@@ -146,7 +146,7 @@ test('parser strips a consistent serial-number column from bill entries',()=>{
     '1 CBC 1 300 300',
     '2 OPD consultation 1 350 350',
     '3 Urine routine 1 100 100',
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(rows.length,3);
   assert.deepEqual(rows.map((row)=>row.description),['CBC','OPD consultation','Urine routine']);
 });
@@ -156,7 +156,7 @@ test('parser does not strip a genuine leading number from 12 Lead ECG',()=>{
     '12 Lead ECG 1 500 500',
     'Urine routine 1 100 100',
     'OPD consultation 1 350 350',
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(rows[0].description,'12 Lead ECG');
 });
 
@@ -165,7 +165,7 @@ test('parser strips serials while preserving a service name that starts with a n
     '1 12 Lead ECG 1 500 500',
     '2 OPD consultation 1 350 350',
     '3 Urine routine 1 100 100',
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(rows[0].description,'12 Lead ECG');
 });
 
@@ -175,7 +175,7 @@ test('parser joins a wrapped description to the preceding amount-bearing row',()
     'platelet, ESR and peripheral smear)',
     '2 OPD consultation 1 350 350',
     '3 Urine routine 1 100 100',
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(rows[0].description,'CBC, TLC, DLC, platelet, ESR and peripheral smear)');
   assert.equal(rows[1].description,'OPD consultation');
 });
