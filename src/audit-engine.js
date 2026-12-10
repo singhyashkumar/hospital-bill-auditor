@@ -10,10 +10,10 @@ const STOP_WORDS = new Set([
 function extractQualifiers(value = '') {
   const text = normalizeText(value);
   const qualifiers = new Set();
-  if (/\\b(?:fasting|fbs)\\b/.test(text)) qualifiers.add('fasting');
-  if (/\\b(?:post\\s+prandial|postprandial|ppbs|after\\s+meal)\\b/.test(text)) qualifiers.add('postprandial');
-  if (/\\b(?:random|rbs)\\b/.test(text)) qualifiers.add('random');
-  if (/\\b(?:2\\s*(?:hour|hr|h)|two\\s+hour)\\b/.test(text)) qualifiers.add('two-hour');
+  if (/\b(?:fasting|fbs)\b/.test(text)) qualifiers.add('fasting');
+  if (/\b(?:post\s+prandial|postprandial|ppbs|after\s+meal)\b/.test(text)) qualifiers.add('postprandial');
+  if (/\b(?:random|rbs)\b/.test(text)) qualifiers.add('random');
+  if (/\b(?:2\s*(?:hour|hr|h)|two\s+hour)\b/.test(text)) qualifiers.add('two-hour');
   return qualifiers;
 }
 
@@ -25,10 +25,10 @@ function qualifiersAgree(left, right) {
 
 function matchingTokens(value = '') {
   const original = normalizeText(value);
-  const hasCbc = /\\bcbc\\b|\\bcomplete\\s+blood\\s+count\\b|\\bcomplete\\s+(?:haemogram|hemogram)\\b/.test(original);
+  const hasCbc = /\bcbc\b|\bcomplete\s+blood\s+count\b|\bcomplete\s+(?:haemogram|hemogram)\b/.test(original);
   const cbcComponents = [
-    /\\btlc\\b/, /\\bdlc\\b/, /\\bplatelet\\b/, /\\besr\\b/,
-    /\\bperipheral\\s+smear\\b/, /\\brbc\\b/,
+    /\btlc\b/, /\bdlc\b/, /\bplatelet\b/, /\besr\b/,
+    /\bperipheral\s+smear\b/, /\brbc\b/,
   ].filter((pattern) => pattern.test(original)).length;
 
   // A CBC label plus several of its listed constituents is the same composite service,
@@ -36,17 +36,17 @@ function matchingTokens(value = '') {
   if (hasCbc && cbcComponents >= 2) return new Set(['cbc']);
 
   const expanded = original
-    .replace(/\\bcomplete\\s+blood\\s+count\\b/g, ' cbc ')
-    .replace(/\\bcomplete\\s+(?:haemogram|hemogram)\\b|\\b(?:haemogram|hemogram)\\b/g, ' cbc ')
-    .replace(/\\bhemoglobin\\b/g, ' haemoglobin ')
-    .replace(/\\bleukocyte(?:s)?\\b|\\bleukocytic\\b|\\bleucocytic\\b/g, ' leucocyte ')
-    .replace(/\\bpost\\s+prandial\\b/g, ' postprandial ')
-    .replace(/\\bfbs\\b/g, ' fasting blood sugar ')
-    .replace(/\\bppbs\\b/g, ' postprandial blood sugar ')
-    .replace(/\\brbs\\b/g, ' random blood sugar ')
-    .replace(/\\btlc\\b/g, ' total leucocyte count ')
-    .replace(/\\bdlc\\b/g, ' differential leucocyte count ')
-    .replace(/\\s+/g, ' ')
+    .replace(/\bcomplete\s+blood\s+count\b/g, ' cbc ')
+    .replace(/\bcomplete\s+(?:haemogram|hemogram)\b|\b(?:haemogram|hemogram)\b/g, ' cbc ')
+    .replace(/\bhemoglobin\b/g, ' haemoglobin ')
+    .replace(/\bleukocyte(?:s)?\b|\bleukocytic\b|\bleucocytic\b/g, ' leucocyte ')
+    .replace(/\bpost\s+prandial\b/g, ' postprandial ')
+    .replace(/\bfbs\b/g, ' fasting blood sugar ')
+    .replace(/\bppbs\b/g, ' postprandial blood sugar ')
+    .replace(/\brbs\b/g, ' random blood sugar ')
+    .replace(/\btlc\b/g, ' total leucocyte count ')
+    .replace(/\bdlc\b/g, ' differential leucocyte count ')
+    .replace(/\s+/g, ' ')
     .trim();
 
   return new Set(expanded.split(' ').filter((token) => token.length > 1 && !STOP_WORDS.has(token)));
