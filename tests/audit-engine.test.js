@@ -149,6 +149,7 @@ test('parser strips a consistent serial-number column from bill entries',()=>{
   ].join('\n'));
   assert.equal(rows.length,3);
   assert.deepEqual(rows.map((row)=>row.description),['CBC','OPD consultation','Urine routine']);
+  assert.deepEqual(rows.map((row)=>row.serialNumber),['1','2','3']);
 });
 
 test('parser does not strip a genuine leading number from 12 Lead ECG',()=>{
@@ -167,6 +168,7 @@ test('parser strips serials while preserving a service name that starts with a n
     '3 Urine routine 1 100 100',
   ].join('\n'));
   assert.equal(rows[0].description,'12 Lead ECG');
+  assert.equal(rows[0].serialNumber,'1');
 });
 
 test('parser joins a wrapped description to the preceding amount-bearing row',()=>{
@@ -177,7 +179,9 @@ test('parser joins a wrapped description to the preceding amount-bearing row',()
     '3 Urine routine 1 100 100',
   ].join('\n'));
   assert.equal(rows[0].description,'CBC, TLC, DLC, platelet, ESR and peripheral smear)');
+  assert.equal(rows[0].serialNumber,'1');
   assert.equal(rows[1].description,'OPD consultation');
+  assert.equal(rows[1].serialNumber,'2');
 });
 
 test('word-order differences and generic extra words still produce a strong OPD match',()=>{
@@ -300,6 +304,7 @@ test('the 15-line fictional hospital bill parses cleanly and produces the expect
   const rows=parseBillText(documentText);
   assert.equal(rows.length,15);
   assert.equal(rows.reduce((sum,row)=>sum+row.total,0),14965);
+  assert.deepEqual(rows.map((row)=>row.serialNumber),Array.from({length:15},(_,index)=>String(index+1)));
   assert.equal(rows[0].description,'OPD Consultation - General Physician');
   assert.equal(rows[1].description,'Complete Blood Count (CBC)');
   assert.equal(rows[4].quantity,2);
