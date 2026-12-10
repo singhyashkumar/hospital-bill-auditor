@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BENCHMARKS } from '../src/benchmark-data.js';
-import { analyzeBill, buildLetter, buildQuestions, findBestMatch, getApplicableRate, normalizeText } from '../src/audit-engine.js';
-import { parseBillText } from '../src/bill-parser.js';
+import { BENCHMARKS } from '../src/benchmark-data.ts';
+import { analyzeBill, buildLetter, buildQuestions, findBestMatch, getApplicableRate, normalizeText } from '../src/audit-engine.ts';
+import { parseBillText } from '../src/bill-parser.ts';
 
 const validCghs = { cityTier:'X', accreditation:'nabh', billContext:'cghs', treatmentDate:'2026-11-18', eligibleBeneficiary:'yes', empanelledHospital:'yes' };
 

@@ -1,10 +1,12 @@
 import { BENCHMARKS, DATASET_META } from './benchmark-data.js';
 import { analyzeBill, buildLetter, buildQuestions } from './audit-engine.js';
 import { parseBillText } from './bill-parser.js';
+import type { AppState, AuditContext, AuditReport, BillRow } from './types.js';
 
-const $ = (selector) => document.querySelector(selector);
-const state = { rows: [], audit: null, confirmedMatches: {}, tesseractWorker: null, processingToken: 0, progressCallback: () => {} };
-const els = {
+// The existing page uses selector-based DOM access; keep those interactions unchanged.
+const $ = (selector: string): any => document.querySelector(selector);
+const state: AppState = { rows: [], audit: null, confirmedMatches: {}, tesseractWorker: null, processingToken: 0, progressCallback: () => {} };
+const els: Record<string, any> = {
   file: $('#billFile'), drop: $('#dropZone'), status: $('#fileStatus'),
   progress: $('#progressWrap'), progressBar: $('#progressBar'), progressText: $('#progressText'),
   text: $('#extractedText'), parse: $('#parseText'), message: $('#parseMessage'),
@@ -13,14 +15,15 @@ const els = {
   questions: $('#questionsSheet'), letter: $('#letterOutput'), toast: $('#toast'),
 };
 
-function escapeHtml(value = '') {
+function escapeHtml(value: unknown = ''): string {
   return String(value).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
-function showToast(message) {
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+function showToast(message: string): void {
   els.toast.textContent = message;
   els.toast.classList.add('show');
-  clearTimeout(showToast.timer);
-  showToast.timer = setTimeout(() => els.toast.classList.remove('show'), 2800);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2800);
 }
 function setFileStatus(message, ok = false) {
   els.status.innerHTML = '<span class="status-dot ' + (ok ? 'ok' : '') + '"></span><span>' + escapeHtml(message) + '</span>';
@@ -32,8 +35,9 @@ function setProgress(percent, message) {
 }
 function hideProgress() { els.progress.hidden = true; }
 
-async function loadScript(src, globalName) {
-  if (window[globalName]) return window[globalName];
+async function loadScript(src: string, globalName: string): Promise<any> {
+  const globals = window as unknown as Record<string, any>;
+  if (globals[globalName]) return globals[globalName];
   await new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = src;
@@ -42,10 +46,10 @@ async function loadScript(src, globalName) {
     script.onerror = () => reject(new Error('The document-reading library could not load. Check your internet connection and try again.'));
     document.head.append(script);
   });
-  if (!window[globalName]) throw new Error('The document-reading library loaded, but its browser API was not found.');
-  return window[globalName];
+  if (!globals[globalName]) throw new Error('The document-reading library loaded, but its browser API was not found.');
+  return globals[globalName];
 }
-async function getTesseractWorker() {
+async function getTesseractWorker(): Promise<any> {
   if (state.tesseractWorker) return state.tesseractWorker;
   const tesseract = await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js', 'Tesseract');
   state.tesseractWorker = await tesseract.createWorker('eng', 1, {
@@ -55,13 +59,13 @@ async function getTesseractWorker() {
   });
   return state.tesseractWorker;
 }
-async function ocrCanvas(canvas, onProgress = () => {}) {
+async function ocrCanvas(canvas: HTMLCanvasElement, onProgress: (percent: number) => void = () => {}): Promise<string> {
   state.progressCallback = onProgress;
   const worker = await getTesseractWorker();
   const result = await worker.recognize(canvas);
   return result.data.text || '';
 }
-async function readImage(file, token) {
+async function readImage(file: File, token: number): Promise<string> {
   const image = await createImageBitmap(file);
   const scale = Math.min(1.8, 2400 / Math.max(image.width, image.height));
   const canvas = document.createElement('canvas');
@@ -74,7 +78,8 @@ async function readImage(file, token) {
     if (token === state.processingToken) setProgress(15 + percent * 0.8, 'Reading image text… ' + percent + '%');
   });
 }
-async function readPdf(file, token) {
+async function readPdf(file: File, token: number): Promise<string> {
+  // @ts-ignore PDF.js is loaded from its public CDN at runtime.
   const pdfjs = await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs');
   pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs';
   const bytes = await file.arrayBuffer();
@@ -109,7 +114,7 @@ async function readPdf(file, token) {
     await pdf.destroy();
   }
 }
-async function processFile(file) {
+async function processFile(file?: File | null): Promise<void> {
   if (!file) return;
   const token = ++state.processingToken;
   const extension = (file.name.split('.').pop() || '').toLowerCase();
@@ -144,10 +149,10 @@ async function processFile(file) {
     showToast(error.message || 'File reading failed.');
   }
 }
-function newId() { return 'line-' + Date.now() + '-' + Math.random().toString(16).slice(2, 7); }
-function addRow(row = { description:'', quantity:1, total:'', date:'' }) {
+function newId(): string { return 'line-' + Date.now() + '-' + Math.random().toString(16).slice(2, 7); }
+function addRow(row: Partial<BillRow> = {}): void {
   state.confirmedMatches = {};
-  state.rows.push({ id:newId(), ...row });
+  state.rows.push({ id:newId(), description:'', quantity:1, total:'', date:'', ...row });
   renderRows();
 }
 function renderRows() {
@@ -178,10 +183,10 @@ function syncLetter() {
     questions,
   });
 }
-function money(value) {
+function money(value: unknown): string {
   return '₹' + Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits:2 });
 }
-function renderResults(audit) {
+function renderResults(audit: AuditReport): void {
   const summary = audit.summary;
   const cards = [
     ['BILL TOTAL', money(summary.billTotal), 'Sum of the entered line items'],
@@ -217,7 +222,7 @@ function renderResults(audit) {
       : 'Please confirm that this service was provided, the quantity is correct and the billed amount follows the applicable tariff.';
     const pendingMatch = entry.match.matchLevel === 'possible';
     const qualifierConflict = Boolean(entry.match.qualifierMismatch);
-    const billedUnitRate = entry.row.quantity > 0 ? entry.row.total / entry.row.quantity : entry.row.total;
+    const billedUnitRate = entry.row.quantity > 0 ? Number(entry.row.total) / entry.row.quantity : Number(entry.row.total);
     const unitComparison = priceFlag
       ? '<span class="finding-unit-comparison">' + money(billedUnitRate) + ' per unit billed vs ' +
         money(priceFlag.benchmarkRate) + ' per unit selected CGHS reference' +
@@ -287,11 +292,11 @@ function renderResults(audit) {
   els.results.hidden = false;
   els.results.scrollIntoView({ behavior:'smooth', block:'start' });
 }
-function getAuditContext() {
+function getAuditContext(): AuditContext {
   return {
-    cityTier: $('#cityTier').value,
-    accreditation: $('#accreditation').value,
-    billContext: $('#billContext').value,
+    cityTier: $('#cityTier').value as AuditContext['cityTier'],
+    accreditation: $('#accreditation').value as AuditContext['accreditation'],
+    billContext: $('#billContext').value as AuditContext['billContext'],
     treatmentDate: $('#treatmentDate').value,
     eligibleBeneficiary: $('#eligibleBeneficiary').value,
     empanelledHospital: $('#empanelledHospital').value,
@@ -348,7 +353,7 @@ function loadSample() {
 }
 function downloadCsv() {
   if (!state.audit) return;
-  const rows = [['Bill serial no.','Description','Quantity','Billed total INR','Bill date','Reference candidate / confirmed match','Reference code','Match confidence %','Match status','Flags']];
+  const rows: unknown[][] = [['Bill serial no.','Description','Quantity','Billed total INR','Bill date','Reference candidate / confirmed match','Reference code','Match confidence %','Match status','Flags']];
   for (const entry of state.audit.items) {
     const matchStatus = entry.match.userConfirmed ? 'User confirmed'
       : entry.match.matchLevel === 'matched' ? 'Automatic strong match'

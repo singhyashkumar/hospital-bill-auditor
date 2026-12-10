@@ -5,8 +5,14 @@
   "type": "module",
   "description": "A private-first browser tool to review hospital bills in India against selected public reference rates.",
   "scripts": {
-    "test": "node --test",
-    "serve": "python3 -m http.server 4173"
+    "test": "tsx --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && cp index.html dist/index.html && cp favicon.svg dist/favicon.svg && cp -R assets dist/assets && cp src/styles.css dist/styles.css",
+    "serve": "python3 -m http.server 4173 --directory dist"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "tsx": "4.20.6",
+    "typescript": "5.9.3"
+  }
 }

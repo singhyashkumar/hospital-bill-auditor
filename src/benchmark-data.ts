@@ -1,5 +1,7 @@
 // A deliberately small, auditable starter subset. Do not treat this as the complete CGHS schedule.
-export const DATASET_META = {
+import type { BenchmarkItem, DatasetMeta } from './types.js';
+
+export const DATASET_META: DatasetMeta = {
   datasetId: 'cghs-2025-selected-consultations-labs',
   title: 'CGHS revised package rates — selected consultations and laboratory investigations',
   issuingAuthority: 'Directorate General of CGHS, Ministry of Health & Family Welfare, Government of India',
@@ -14,7 +16,7 @@ export const DATASET_META = {
   coverage: ['X', 'Z'],
   notIncluded: ['Tier II (Y) rates', 'Most procedures and surgery packages', 'Consumables and medicines', 'Other government schemes', 'Private hospital tariff schedules'],
 };
-export const BENCHMARKS = [
+export const BENCHMARKS: BenchmarkItem[] = [
   { code:'CN001', name:'Consultation OPD', aliases:['OPD consultation','outpatient consultation','doctor consultation OPD'], category:'Consultation', rates:{X:{nonNabh:350,nabh:350,superSpeciality:350},Z:{nonNabh:350,nabh:350,superSpeciality:350}}, page:{X:7,Z:215} },
   { code:'CN002', name:'Consultation for Inpatients', compareDisabled:true, aliases:['inpatient consultation','IP consultation','doctor visit inpatient'], category:'Consultation', rates:{X:{nonNabh:350,nabh:350,superSpeciality:350},Z:{nonNabh:350,nabh:350,superSpeciality:350}}, page:{X:7,Z:215} },
   { code:'CN003', name:'Consultation OPD – Super speciality/Psychiatry', aliases:['super speciality consultation','psychiatry consultation','psychiatrist consultation'], category:'Consultation', rates:{X:{nonNabh:700,nabh:700,superSpeciality:700},Z:{nonNabh:700,nabh:700,superSpeciality:700}}, page:{X:7,Z:215} },

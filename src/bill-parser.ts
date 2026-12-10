@@ -1,4 +1,6 @@
-function numberFrom(value) {
+import type { BillRow } from './types.js';
+
+function numberFrom(value: string): number {
   const parsed = Number(String(value).replace(/,/g, '').replace(/[₹\s]/g, '').replace(/^Rs\.?/i, ''));
   return Number.isFinite(parsed) ? parsed : 0;
 }
@@ -7,7 +9,7 @@ const ignoredLine = /^(?:sub\s*total|total|grand total|gst|cgst|sgst|igst|tax(?:
 const headingLine = /^(?:item(?: description)?|particulars|description|service name|qty|quantity|rate|unit rate|amount|total amount|sr\.?\s*(?:no\.?|number)?|serial(?: no\.?| number)?)\b/i;
 const serialPrefix = /^\s*(\d{1,3})\s*[.)\-:]?\s+(?!lead\b)(?=[A-Za-z(]|\d+\s+[A-Za-z])/i;
 
-function parseRowLine(line) {
+function parseRowLine(line: string): BillRow | null {
   const full = line.match(/^(.+?)\s{1,}(\d+(?:\.\d+)?)\s+(?:₹|rs\.?\s*)?([\d,]+(?:\.\d{1,2})?)\s+(?:₹|rs\.?\s*)?([\d,]+(?:\.\d{1,2})?)$/i);
   if (full) {
     const description = full[1].trim();
@@ -30,14 +32,14 @@ function parseRowLine(line) {
   return null;
 }
 
-function isContinuationLine(line, previousRow) {
+function isContinuationLine(line: string, previousRow: BillRow | null): boolean {
   if (!previousRow || line.length < 3 || line.length > 220) return false;
   if (ignoredLine.test(line) || headingLine.test(line) || serialPrefix.test(line)) return false;
   if (!/[a-z]/i.test(line) || /^[\d\s₹.,/-]+$/.test(line)) return false;
   return true;
 }
 
-function stripSerialColumn(rows) {
+function stripSerialColumn(rows: BillRow[]): BillRow[] {
   const markers = rows.map((row, index) => {
     const match = row.description.match(serialPrefix);
     return match ? { index, number:Number(match[1]) } : null;
@@ -65,9 +67,9 @@ function stripSerialColumn(rows) {
   });
 }
 
-export function parseBillText(rawText = '') {
-  const rows = [];
-  let previousRow = null;
+export function parseBillText(rawText: string = ''): BillRow[] {
+  const rows: BillRow[] = [];
+  let previousRow: BillRow | null = null;
 
   for (const sourceLine of String(rawText).split(/\r?\n/)) {
     const line = sourceLine.replace(/[|]/g, ' ').replace(/\s+/g, ' ').trim();

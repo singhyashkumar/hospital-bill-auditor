@@ -1,4 +1,4 @@
-# Project status — 10 December 2026
+# Project status — 11 December 2026
 
 ## Built in the current MVP
 
@@ -13,8 +13,10 @@
 - Patient-facing findings, questions-to-ask sheet, editable clarification letter, printable report and CSV export.
 - CSV formula-injection protection for text values exported from bill descriptions.
 - Privacy, source, disclaimer, data dictionary, benchmark pipeline and project status documentation.
-- GitHub Actions workflows for tests and GitHub Pages deployment.
-- Automated audit-engine/parser tests. Current expected result: 23 passing.
+- TypeScript application source for the browser workflow, parser, audit engine and benchmark data.
+- Shared domain types for bill rows, matching, benchmark entries, audit flags and reports.
+- GitHub Actions workflows for TypeScript type-checking, tests, production build and GitHub Pages deployment.
+- Production output is compiled into `dist/`; the existing HTML, CSS and image assets are staged without visual redesign.
 
 ## Intentionally not claimed as finished
 
@@ -32,7 +34,7 @@ Keep the initial product free, without accounts, payments, advertising, analytic
 
 ## Verification log
 
-- Audit-engine and parser tests: 23 test cases are included. The post-expansion GitHub Actions result must be checked before calling this release gate green.
-- JavaScript syntax checks: run before publishing.
-- GitHub Pages workflow included; repository Pages setting must be confirmed.
-- TinyFish live visual check: pending deployment of the public GitHub Pages site.
+- Audit-engine and parser regression tests run from TypeScript test sources through `tsx`.
+- TypeScript type-check and production build run in GitHub Actions before deployment.
+- GitHub Pages deployment publishes the generated `dist/` folder. The repository Pages setting should remain configured for GitHub Actions.
+- The TypeScript migration is intended to preserve the existing visual design and behavior; verify the live site after deployment.
