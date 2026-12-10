@@ -32,7 +32,7 @@ Keep the initial product free, without accounts, payments, advertising, analytic
 
 ## Verification log
 
-- Audit-engine and parser tests: 23 passing after expanded data and report-question tests were added.
+- Audit-engine and parser tests: 23 test cases are included. The post-expansion GitHub Actions result must be checked before calling this release gate green.
 - JavaScript syntax checks: run before publishing.
 - GitHub Pages workflow included; repository Pages setting must be confirmed.
 - TinyFish live visual check: pending deployment of the public GitHub Pages site.
