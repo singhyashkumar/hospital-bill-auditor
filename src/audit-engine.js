@@ -8,7 +8,7 @@ const STOP_WORDS = new Set([
 ]);
 
 function extractQualifiers(value = '') {
-  const text = normalizeText(value);
+  const text = normalizeText(value).replace(/\b(sugar|glucose)\s+test\s+f\b/g, '$1 fasting');
   const qualifiers = new Set();
   if (/\b(?:fasting|fbs)\b/.test(text)) qualifiers.add('fasting');
   if (/\b(?:post\s+prandial|postprandial|ppbs|after\s+meal)\b/.test(text)) qualifiers.add('postprandial');
@@ -24,7 +24,9 @@ function qualifiersAgree(left, right) {
 }
 
 function matchingTokens(value = '') {
-  const original = normalizeText(value);
+  const original = normalizeText(value)
+    .replace(/\b(sugar|glucose)\s+test\s+f\b/g, '$1 fasting')
+    .replace(/\bglucose\b/g, 'sugar');
   const hasCbc = /\bcbc\b|\bcomplete\s+blood\s+count\b|\bcomplete\s+(?:haemogram|hemogram)\b/.test(original);
   const cbcComponents = [
     /\btlc\b/, /\bdlc\b/, /\bplatelet\b/, /\besr\b/,
@@ -187,8 +189,9 @@ export function analyzeBill(rows, context, benchmarks, confirmedMatches = {}) {
 
   const groups = new Map();
   for (const entry of items) {
+    const qualifierKey = [...extractQualifiers(entry.row.description)].sort().join('+') || 'none';
     const key = entry.match.matchLevel === 'matched'
-      ? 'code:' + entry.match.item.code
+      ? 'code:' + entry.match.item.code + ':qualifiers:' + qualifierKey
       : 'text:' + normalizeText(entry.row.description);
     if (!key || key === 'text:') continue;
     if (!groups.has(key)) groups.set(key, []);
@@ -225,7 +228,8 @@ export function analyzeBill(rows, context, benchmarks, confirmedMatches = {}) {
   const repeats = items.filter((item) => item.flags.some((flag) => flag.type === 'repeat')).length;
   const overlap = items.filter((item) => item.flags.some((flag) => flag.type === 'package-overlap')).length;
   const noReference = items.filter((item) =>
-    item.match.matchLevel !== 'matched' || item.flags.some((flag) => flag.type === 'no-rate')).length;
+    (item.match.matchLevel === 'none' && !item.match.qualifierMismatch) ||
+    item.flags.some((flag) => flag.type === 'no-rate')).length;
   const flagged = items.filter((item) =>
     item.flags.some((flag) => ['above-rate','repeat','package-overlap','possible-match','qualifier-conflict'].includes(flag.type))).length;
   const billTotal = normalizedRows.reduce((sum, row) => sum + row.total, 0);
