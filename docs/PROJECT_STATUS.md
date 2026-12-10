@@ -7,7 +7,7 @@
 - Editable OCR text and manual bill line items.
 - Conservative line parser for common quantity/rate/total and amount-only rows.
 - Fuzzy item matching with curated aliases and visible uncertainty bands.
-- 24 selected CGHS Tier I/Tier III consultation and laboratory rows with source dates and page references.
+- 129 selected CGHS Tier I/Tier III consultation and laboratory rows with source dates and page references.
 - CGHS context gates for beneficiary eligibility, empanelment, treatment date, city tier and provider category.
 - Possible repeated-description and selected CBC-component-overlap prompts.
 - Patient-facing findings, questions-to-ask sheet, editable clarification letter, printable report and CSV export.
@@ -18,7 +18,7 @@
 
 ## Intentionally not claimed as finished
 
-1. Complete national benchmark database: only 24 selected CGHS rows are loaded. The app does not yet include full CGHS tables, Tier II values, most investigations, procedures, inpatient packages, surgery, devices/consumables, medicines, state schemes or hospital tariffs.
+1. Complete national benchmark database: only 129 selected CGHS rows are loaded. The app does not yet include full CGHS tables, Tier II values, most investigations, procedures, inpatient packages, surgery, devices/consumables, medicines, state schemes or hospital tariffs.
 2. AB-PMJAY/Ayushman Bharat: not implemented. A state-/authority-specific package source and applicable HBP version must be normalised before comparison. CGHS is never used as a substitute.
 3. Full data verification: the seeded source rows have page provenance, but all rows need a separate human transcription review and ongoing corrigendum checks before high-stakes comparisons.
 4. Clinical/billing/legal sign-off: package inclusions, possible duplicates, patient-rights wording and dispute letters need qualified review. A bill alone cannot establish clinical necessity or actual service delivery.
