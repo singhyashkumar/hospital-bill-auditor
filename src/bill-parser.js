@@ -3,8 +3,8 @@ function numberFrom(value) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-const ignoredLine = /^(?:sub\\s*total|total|grand total|gst|cgst|sgst|igst|tax(?:es)?|discount|round off|amount payable|balance|paid|payment|tax invoice|invoice no|bill no|date|patient name|patient id|doctor|hospital|address|phone|page|continued|printed by|terms|signature|thank you)\\b/i;
-const headingLine = /^(?:item(?: description)?|particulars|description|service|service name|qty|quantity|rate|unit rate|amount|total amount|sr\\.?\\s*(?:no\\.?|number)?|serial(?: no\\.?| number)?)\\b/i;
+const ignoredLine = /^(?:sub\\s*total|total|grand total|gst|cgst|sgst|igst|tax(?:es)?|discount|round off|amount payable|balance|paid|payment|tax invoice|invoice no|bill no|date|patient name|patient id|doctor name|hospital name|address|phone|page|continued|printed by|terms|signature|thank you)\\b/i;
+const headingLine = /^(?:item(?: description)?|particulars|description|service name|qty|quantity|rate|unit rate|amount|total amount|sr\\.?\\s*(?:no\\.?|number)?|serial(?: no\\.?| number)?)\\b/i;
 const serialPrefix = /^\\s*(\\d{1,3})\\s*[.)\\-:]?\\s+(?=[A-Za-z(]|\\d+\\s+[A-Za-z])/;
 
 function parseRowLine(line) {
