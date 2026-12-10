@@ -201,28 +201,41 @@ function renderResults(audit) {
       Math.round(entry.match.score * 100) + '% closest text match';
     const priceFlag = entry.flags.find((flag) => flag.type === 'above-rate' || flag.type === 'rate-ok');
     const details = entry.flags.map((flag) => flag.title + '. ' + flag.detail).join(' ');
+    const questions = buildQuestions({ items:[entry] });
+    const questionText = questions.length
+      ? questions.join(' ')
+      : 'Please confirm that this service was provided, the quantity is correct and the billed amount follows the applicable tariff.';
+    const conclusion = priceFlag
+      ? '<div class="finding-conclusion ' + (priceFlag.type === 'above-rate' ? 'is-above' : 'is-within') + '">' +
+        '<span class="finding-section-label">REVIEW CONCLUSION</span>' +
+        '<strong>' + (priceFlag.type === 'above-rate'
+          ? money(priceFlag.difference) + ' above the selected reference'
+          : 'At or below the selected reference') + '</strong>' +
+        '<span class="finding-reference-line">Selected CGHS reference: <b>' + money(priceFlag.expectedTotal) +
+        '</b> total · ' + money(priceFlag.benchmarkRate) + ' per unit</span>' +
+        '<small>This is a reference comparison, not proof of an incorrect charge or a universal private-hospital price cap.</small>' +
+        '</div>'
+      : '<div class="finding-conclusion is-unavailable">' +
+        '<span class="finding-section-label">REVIEW CONCLUSION</span>' +
+        '<strong>' + (benchmark ? 'No applicable reference rate to compare' : 'No close reference match found') + '</strong>' +
+        '<small>' + (benchmark
+          ? 'The selected reference could not be applied using the information and coverage available.'
+          : 'This description is not covered by the current reference subset.') + '</small>' +
+        '</div>';
     const reference = benchmark
-      ? '<p class="finding-source">Reference: ' + escapeHtml(benchmark.name) + ' (' + escapeHtml(benchmark.code) +
+      ? '<p class="finding-source">Source: ' + escapeHtml(benchmark.name) + ' (' + escapeHtml(benchmark.code) +
         ') · CGHS ' + escapeHtml(audit.context.cityTier || '—') + ' category · Printed page ' +
         escapeHtml(benchmark.page?.[audit.context.cityTier] ?? '—') + '.</p>' : '';
-    const priceComparison = priceFlag
-      ? '<div class="finding-price-row"><div class="finding-reference-price"><span>SELECTED CGHS REFERENCE</span><strong>' +
-        money(priceFlag.expectedTotal) + '</strong><small>' + money(priceFlag.benchmarkRate) + ' per unit · ' +
-        escapeHtml(String(entry.row.quantity)) + ' unit' + (Number(entry.row.quantity) === 1 ? '' : 's') + '</small></div>' +
-        '<span class="finding-price-status ' + (priceFlag.type === 'above-rate' ? 'is-above' : 'is-within') + '">' +
-        (priceFlag.type === 'above-rate'
-          ? money(priceFlag.difference) + ' above reference'
-          : 'At or below reference') + '</span></div>'
-      : '<div class="finding-price-row"><div class="finding-reference-price is-unavailable"><span>REFERENCE STATUS</span><strong>' +
-        (benchmark ? 'Not compared' : 'No close match') + '</strong><small>' +
-        (benchmark ? 'No applicable CGHS rate was available for this selection.' : 'This description did not match a loaded reference item.') +
-        '</small></div></div>';
     return '<article class="finding"><span class="finding-icon ' + (alert ? 'alert' : good ? 'good' : 'info') + '">' +
       (icons[entry.flags[0]?.type] || 'i') + '</span><div class="finding-content">' +
-      '<div class="finding-heading"><h4>' + escapeHtml(entry.row.description) + '</h4>' +
-      '<div class="finding-billed-price"><span>HOSPITAL BILLED</span><strong>' + money(entry.row.total) + '</strong></div></div>' +
-      priceComparison + '<p class="finding-details">' + escapeHtml(details) + '</p>' + reference +
-      '<span class="finding-meta">' + escapeHtml(meta) + '</span></div></article>';
+      '<h4>' + escapeHtml(entry.row.description) + '</h4>' +
+      '<div class="finding-billed-price"><span>HOSPITAL BILLED</span><strong>' + money(entry.row.total) + '</strong></div>' +
+      conclusion +
+      '<div class="finding-question"><span class="finding-section-label">QUESTION TO ASK</span><p>' +
+      escapeHtml(questionText) + '</p></div>' +
+      '<div class="finding-explanation"><span class="finding-section-label">WHY THIS APPEARS</span><p>' +
+      escapeHtml(details) + '</p></div>' +
+      reference + '<span class="finding-meta">' + escapeHtml(meta) + '</span></div></article>';
   }).join('') || '<p>No line items were available to review.</p>';
   syncLetter();
   els.results.hidden = false;
