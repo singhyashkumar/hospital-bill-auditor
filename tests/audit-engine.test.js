@@ -139,3 +139,91 @@ test('matched but non-applicable scheme entries generate a clarification questio
   const audit=analyzeBill([{description:'OPD consultation',quantity:1,total:500}],{...validCghs,billContext:'pmjay'},BENCHMARKS);
   assert.ok(buildQuestions(audit).some((question)=>/which scheme/.test(question)));
 });
+
+
+test('parser strips a consistent serial-number column from bill entries',()=>{
+  const rows=parseBillText([
+    '1 CBC 1 300 300',
+    '2 OPD consultation 1 350 350',
+    '3 Urine routine 1 100 100',
+  ].join('\\n'));
+  assert.equal(rows.length,3);
+  assert.deepEqual(rows.map((row)=>row.description),['CBC','OPD consultation','Urine routine']);
+});
+
+test('parser does not strip a genuine leading number from 12 Lead ECG',()=>{
+  const rows=parseBillText([
+    '12 Lead ECG 1 500 500',
+    'Urine routine 1 100 100',
+    'OPD consultation 1 350 350',
+  ].join('\\n'));
+  assert.equal(rows[0].description,'12 Lead ECG');
+});
+
+test('parser strips serials while preserving a service name that starts with a number',()=>{
+  const rows=parseBillText([
+    '1 12 Lead ECG 1 500 500',
+    '2 OPD consultation 1 350 350',
+    '3 Urine routine 1 100 100',
+  ].join('\\n'));
+  assert.equal(rows[0].description,'12 Lead ECG');
+});
+
+test('parser joins a wrapped description to the preceding amount-bearing row',()=>{
+  const rows=parseBillText([
+    '1 CBC, TLC, DLC, 1 300 300',
+    'platelet, ESR and peripheral smear)',
+    '2 OPD consultation 1 350 350',
+    '3 Urine routine 1 100 100',
+  ].join('\\n'));
+  assert.equal(rows[0].description,'CBC, TLC, DLC, platelet, ESR and peripheral smear)');
+  assert.equal(rows[1].description,'OPD consultation');
+});
+
+test('word-order differences and generic extra words still produce a strong OPD match',()=>{
+  const match=findBestMatch('OPD Consultation - General Physician',BENCHMARKS);
+  assert.equal(match.item.code,'CN001');
+  assert.ok(match.score>=0.9);
+  const audit=analyzeBill([{description:'Consultation OPD',quantity:1,total:500}],validCghs,BENCHMARKS);
+  assert.equal(audit.items[0].match.matchLevel,'matched');
+});
+
+test('wrapped CBC components identify the complete haemogram entry',()=>{
+  const match=findBestMatch('CBC, TLC, DLC, platelet, ESR and peripheral smear',BENCHMARKS);
+  assert.equal(match.item.code,'LB012');
+  assert.ok(match.score>=0.9);
+});
+
+test('fasting and post-prandial qualifiers cannot cross-match',()=>{
+  const fastingOnly=[{
+    code:'FBS-1',name:'Fasting blood glucose',aliases:['FBS'],
+    rates:{X:{nabh:100}},page:{X:7},
+  }];
+  const audit=analyzeBill([
+    {id:'qualifier-row',description:'Post-prandial blood sugar',quantity:1,total:250},
+  ],validCghs,fastingOnly);
+  assert.equal(audit.items[0].match.matchLevel,'none');
+  assert.equal(audit.items[0].match.qualifierMismatch,true);
+  assert.ok(audit.items[0].flags.some((flag)=>flag.type==='qualifier-conflict'));
+  assert.equal(audit.items[0].flags.some((flag)=>flag.type==='above-rate'),false);
+});
+
+test('possible matches are not price-compared until the user confirms the service',()=>{
+  const mockBenchmarks=[{
+    code:'CBC-PANEL',name:'CBC Panel',aliases:['CBC'],
+    rates:{X:{nabh:300}},page:{X:7},
+  }];
+  const row={id:'review-row',description:'CBC panel extended',quantity:2,total:1800};
+  const pending=analyzeBill([row],validCghs,mockBenchmarks);
+  assert.equal(pending.items[0].match.matchLevel,'possible');
+  assert.equal(pending.items[0].flags.some((flag)=>flag.type==='above-rate'),false);
+
+  const confirmed=analyzeBill([row],validCghs,mockBenchmarks,{'review-row':'CBC-PANEL'});
+  const comparison=confirmed.items[0].flags.find((flag)=>flag.type==='above-rate');
+  assert.ok(comparison);
+  assert.equal(confirmed.items[0].match.userConfirmed,true);
+  assert.equal(comparison.billedUnitRate,900);
+  assert.equal(comparison.benchmarkRate,300);
+  assert.equal(comparison.expectedTotal,600);
+  assert.equal(comparison.difference,1200);
+});
