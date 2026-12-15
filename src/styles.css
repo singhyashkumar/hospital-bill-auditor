@@ -2715,3 +2715,20 @@ body {
     font-size: 13px;
   }
 }
+
+
+/* Main homepage banner — preserve the supplied image's full composition on all screens. */
+.main-image-banner {
+  width: 100%;
+  overflow: hidden;
+  background: #edf4f2;
+  border-bottom: 1px solid rgba(16, 52, 71, .08);
+  line-height: 0;
+}
+
+.main-image-banner img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
