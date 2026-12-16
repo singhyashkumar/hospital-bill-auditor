@@ -2892,3 +2892,36 @@ body { font-size: 16px; line-height: 1.62; }
   .bill-check-card h2 { font-size:16px; }
   .bill-check-card p { font-size:13px; }
 }
+
+
+/* Keep the bill-check action unmistakably visible on phone-sized screens. */
+@media screen and (max-width: 759px) {
+  .guide-page-body { padding-bottom: 94px !important; }
+  nav.guide-mobile-action,
+  .guide-mobile-action {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    position: fixed !important;
+    inset-inline: 0 !important;
+    bottom: 0 !important;
+    z-index: 1000 !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 9px 14px calc(9px + env(safe-area-inset-bottom)) !important;
+    background: rgba(255,255,255,.98) !important;
+    border-top: 1px solid #dfe9e3 !important;
+    box-shadow: 0 -8px 24px rgba(16,44,59,.12) !important;
+    pointer-events: auto !important;
+  }
+  .guide-mobile-action .button {
+    display: inline-flex !important;
+    width: 100% !important;
+    min-height: 50px !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 15px !important;
+  }
+}
