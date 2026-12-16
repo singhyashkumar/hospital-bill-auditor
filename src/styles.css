@@ -2732,3 +2732,141 @@ body {
   height: auto;
   margin: 0 auto;
 }
+
+
+/* Image-led workflow preview: keep all four steps stacked at every viewport. */
+.workflow-preview {
+  width: min(100%, 980px);
+  margin: 0 auto 46px;
+}
+.workflow-preview-heading {
+  margin: 0 0 24px;
+  text-align: center;
+}
+.workflow-preview-heading .eyebrow {
+  justify-content: center;
+}
+.workflow-preview-heading h3 {
+  margin: 12px 0 7px;
+  color: var(--navy);
+  font-size: clamp(25px, 3vw, 34px);
+  line-height: 1.18;
+  letter-spacing: -1.1px;
+}
+.workflow-preview-heading > p {
+  max-width: 600px;
+  margin: 0 auto;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.workflow-preview-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+.workflow-preview-step {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid #e5eee8;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 12px 34px rgba(16, 44, 59, .045);
+}
+.workflow-preview-step > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: auto;
+  object-fit: contain;
+  background: #f3f8f5;
+}
+.workflow-preview-step figcaption {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+  padding: 17px 21px 20px;
+}
+.workflow-step-number {
+  display: grid;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 11px;
+  background: #e8f5ee;
+  color: var(--teal);
+  font-size: 13px;
+  font-weight: 850;
+}
+.workflow-preview-step h4 {
+  margin: 0 0 4px;
+  color: var(--navy);
+  font-size: 16px;
+  line-height: 1.35;
+}
+.workflow-preview-step figcaption p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.workflow-preview-note {
+  max-width: 800px;
+  margin: 18px auto 0;
+  color: #728288;
+  font-size: 11px;
+  line-height: 1.6;
+  text-align: center;
+}
+@media (max-width: 600px) {
+  .workflow-preview {
+    margin-bottom: 30px;
+  }
+  .workflow-preview-heading {
+    margin-bottom: 18px;
+    text-align: left;
+  }
+  .workflow-preview-heading .eyebrow {
+    justify-content: flex-start;
+  }
+  .workflow-preview-heading h3 {
+    margin-top: 9px;
+    font-size: 25px;
+    letter-spacing: -.7px;
+  }
+  .workflow-preview-heading > p {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .workflow-preview-list {
+    gap: 16px;
+  }
+  .workflow-preview-step {
+    border-radius: 15px;
+  }
+  .workflow-preview-step figcaption {
+    gap: 11px;
+    padding: 13px 13px 15px;
+  }
+  .workflow-step-number {
+    flex-basis: 30px;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    font-size: 12px;
+  }
+  .workflow-preview-step h4 {
+    font-size: 15px;
+  }
+  .workflow-preview-step figcaption p {
+    font-size: 12px;
+    line-height: 1.55;
+  }
+}
+@media print {
+  .workflow-preview {
+    display: none !important;
+  }
+}
