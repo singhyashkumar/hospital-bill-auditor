@@ -1,4 +1,4 @@
-# Project status — 11 December 2026
+# Project status — 17 December 2026
 
 ## Built in the current MVP
 
@@ -38,3 +38,12 @@ Keep the initial product free, without accounts, payments, advertising, analytic
 - TypeScript type-check and production build run in GitHub Actions before deployment.
 - GitHub Pages deployment publishes the generated `dist/` folder. The repository Pages setting should remain configured for GitHub Actions.
 - The TypeScript migration is intended to preserve the existing visual design and behavior; verify the live site after deployment.
+
+## Search visibility and public content — 17 December 2026
+
+- Unified the public-facing brand as CheckMyBill.
+- Added a search-focused homepage title, meta description, canonical URL, absolute Open Graph and Twitter image URLs, and WebApplication structured data.
+- Added a vertical four-image preview of the bill-reading and review workflow above the upload workspace.
+- Added original patient guides for itemised bills, hospital bill checking and the limits of selected CGHS reference data.
+- Added HTML About, Contact, Privacy, Disclaimer and Data Sources pages, plus robots.txt and sitemap.xml.
+- Kept the selected CGHS coverage and private/self-pay limitations visible. No AB-PMJAY support, universal rate coverage, legal verdict or guaranteed savings claims were added.

@@ -287,7 +287,7 @@ function renderResults(audit: AuditReport): void {
           '<strong>Not compared: test qualifier differs</strong>' +
           '<span class="finding-reference-line">Closest reference: <b>' +
           escapeHtml(entry.match.item?.name || 'No compatible reference') + '</b></span>' +
-          '<small>The bill and reference use different fasting, post-prandial, random or timed wording. BillCheck has not compared their prices.</small>' +
+          '<small>The bill and reference use different fasting, post-prandial, random or timed wording. CheckMyBill has not compared their prices.</small>' +
           '</div>'
       : priceFlag
         ? '<div class="finding-conclusion ' + (priceFlag.type === 'above-rate'
@@ -416,7 +416,7 @@ function downloadCsv(): void {
   const url = URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'billcheck-review.csv';
+  link.download = 'checkmybill-review.csv';
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -526,4 +526,4 @@ window.addEventListener('pagehide', () => {
   state.tesseractWorker?.terminate?.();
   state.tesseractWorker = null;
 });
-console.info('BillCheck reference dataset:', DATASET_META);
+console.info('CheckMyBill reference dataset:', DATASET_META);

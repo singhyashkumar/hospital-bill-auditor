@@ -1,8 +1,8 @@
-# BillCheck India
+# CheckMyBill
 
-**Make sense of every line on your hospital bill.** BillCheck India is a free, private-first browser tool that helps people organise an itemised hospital bill, spot entries worth asking about, compare selected entries with public reference data, and prepare questions for a hospital billing desk.
+**Make sense of every line on your hospital bill.** CheckMyBill is a free, private-first browser tool that helps people organise an itemised hospital bill, spot entries worth asking about, compare selected entries with public reference data, and prepare questions for a hospital billing desk.
 
-> **Important:** BillCheck is an independent early-stage informational tool. It is not a government service, professional medical auditor, legal adviser or reimbursement authority. It does not prove overcharging. The included benchmark data is a small CGHS subset, not a complete rate database.
+> **Important:** CheckMyBill is an independent early-stage informational tool. It is not a government service, professional medical auditor, legal adviser or reimbursement authority. It does not prove overcharging. The included benchmark data is a small CGHS subset, not a complete rate database.
 
 ## What the current version does
 
@@ -44,7 +44,7 @@ The loaded data is tied to a dated source version. The project does not claim th
 
 ## Privacy
 
-The selected bill is read by browser APIs, and OCR, parsing and review take place in the active tab. The app does not transmit bill contents to a BillCheck backend, persist them to local storage or send them to a hospital. Reloading or closing the tab clears the current review. See [`docs/PRIVACY.md`](docs/PRIVACY.md).
+The selected bill is read by browser APIs, and OCR, parsing and review take place in the active tab. The app does not transmit bill contents to a CheckMyBill backend, persist them to local storage or send them to a hospital. Reloading or closing the tab clears the current review. See [`docs/PRIVACY.md`](docs/PRIVACY.md).
 
 Hospital bills can contain sensitive health and identity information. Redact names, phone numbers, addresses, Aadhaar/PAN, patient IDs, barcodes, QR codes and other unnecessary identifiers before review. Use a trusted personal device and browser.
 
@@ -73,3 +73,11 @@ The current repository is the first usable prototype. The next substantive produ
 ## License
 
 The software is licensed under MIT. Government source documents and reference data remain subject to their own terms and source attribution. See [`LICENSE`](LICENSE).
+
+## Public pages
+
+- [Hospital bill checker](https://checkmybill.in/)
+- [How to get an itemised hospital bill](https://checkmybill.in/itemised-hospital-bill/)
+- [Hospital bill checklist](https://checkmybill.in/hospital-bill-checklist/)
+- [CGHS rates explained](https://checkmybill.in/cghs-rates/)
+- [Privacy](https://checkmybill.in/privacy/) · [Disclaimer](https://checkmybill.in/disclaimer/) · [Data sources](https://checkmybill.in/data-sources/)
