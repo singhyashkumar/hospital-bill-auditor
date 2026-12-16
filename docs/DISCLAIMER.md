@@ -1,6 +1,6 @@
 # Important disclaimer
 
-BillCheck India is an independent informational tool. It is not affiliated with or endorsed by the Government of India, CGHS, MoHFW, NHA, AB-PMJAY, any insurer, hospital, medical association or patient-rights authority.
+CheckMyBill is an independent informational tool. It is not affiliated with or endorsed by the Government of India, CGHS, MoHFW, NHA, AB-PMJAY, any insurer, hospital, medical association or patient-rights authority.
 
 The current version contains a limited subset of selected CGHS consultation and laboratory reference rates. It does not contain the full CGHS schedule and does not yet contain an AB-PMJAY rate database. A missing match or missing rate is a coverage gap—not proof that a charge is correct, reasonable, unreasonable or unlawful.
 

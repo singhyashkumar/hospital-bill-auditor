@@ -1,5 +1,5 @@
 {
-  "name": "billcheck-india",
+  "name": "checkmybill",
   "version": "0.1.0",
   "private": false,
   "type": "module",
@@ -7,7 +7,7 @@
   "scripts": {
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "build": "tsc -p tsconfig.json && cp index.html dist/index.html && cp favicon.svg dist/favicon.svg && cp -R assets dist/assets && cp src/styles.css dist/styles.css",
+    "build": "tsc -p tsconfig.json && mkdir -p dist && cp index.html dist/index.html && cp favicon.svg dist/favicon.svg && cp -R assets dist/assets && cp src/styles.css dist/styles.css && cp -R pages/. dist/ && cp robots.txt sitemap.xml dist/",
     "serve": "python3 -m http.server 4173 --directory dist"
   },
   "license": "MIT",
