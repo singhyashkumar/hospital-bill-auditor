@@ -2925,3 +2925,45 @@ body { font-size: 16px; line-height: 1.62; }
     font-size: 15px !important;
   }
 }
+
+
+/* Mobile viewport guard: make the document shell span the full available phone width. */
+@media screen and (max-width: 760px) {
+  html,
+  body {
+    width: 100%;
+    min-width: 100vw;
+    max-width: none;
+  }
+
+  body {
+    overflow-x: clip;
+  }
+
+  body > .site-header,
+  body > main,
+  body > .site-footer {
+    width: 100%;
+    min-width: 100%;
+    max-width: none;
+  }
+
+  body > main > .main-image-banner,
+  body > main > .hero-section,
+  body > main > .trust-band,
+  body > main > .auditor-section,
+  body > main > .how-section,
+  body > main > .visual-explainer-section,
+  body > main > .data-section,
+  body > main > .privacy-section,
+  body > main > .faq-section {
+    width: 100%;
+    min-width: 100%;
+    max-width: none;
+  }
+
+  .main-image-banner img {
+    width: 100%;
+    max-width: 100%;
+  }
+}
