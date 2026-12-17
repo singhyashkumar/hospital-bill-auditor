@@ -2968,3 +2968,11 @@ body { font-size: 16px; line-height: 1.62; }
     height: auto;
   }
 }
+
+
+/* Keep the uploaded logo sharp and correctly contained at every header size. */
+img.brand-mark {
+  display: block;
+  flex: 0 0 auto;
+  object-fit: contain;
+}
