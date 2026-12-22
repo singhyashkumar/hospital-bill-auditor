@@ -3074,3 +3074,30 @@ img.brand-mark {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+
+/* Focused guide additions: sample tables, searchable reference lists and printable downloads. */
+.guide-table-scroll { width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; margin:18px 0 22px; border:1px solid #dfe9e3; border-radius:14px; background:#fff; }
+.guide-data-table { width:100%; min-width:680px; border-collapse:collapse; background:#fff; }
+.guide-data-table caption { padding:13px 14px; text-align:left; color:#48635f; font-size:12px; font-weight:800; background:#f1f7f3; }
+.guide-data-table th, .guide-data-table td { padding:11px 12px; border-bottom:1px solid #e7eee8; text-align:left; vertical-align:top; color:#435f64; font-size:13px; line-height:1.5; }
+.guide-data-table th { background:#173b48; color:#fff; font-size:12px; font-weight:800; }
+.guide-data-table tbody tr:nth-child(even) { background:#f8fbf9; }
+.guide-data-table tbody tr:last-child td { border-bottom:0; }
+.guide-data-table td code { color:#1b7669; font-size:12px; font-weight:800; }
+.guide-table-note { color:#6b7e78; font-size:12px !important; line-height:1.6 !important; }
+.guide-filter-row { display:flex; flex-wrap:wrap; align-items:end; justify-content:space-between; gap:12px; margin:18px 0 8px; }
+.guide-filter-row label { display:grid; gap:7px; width:min(100%,420px); color:#234651; font-size:13px; }
+.guide-filter-row input { width:100%; min-height:44px; padding:10px 13px; border:1px solid #ceddd4; border-radius:10px; background:#fff; color:#173b48; font:inherit; font-size:14px; }
+.guide-filter-row input:focus { outline:3px solid rgba(33,134,111,.18); border-color:#21866f; }
+.guide-filter-row > span { color:#6d817b; font-size:12px; }
+.guide-download-card { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; margin:18px 0 24px; padding:17px; border:1px solid #dce9e1; border-radius:14px; background:#f3f8f4; }
+.guide-download-card > div { display:grid; gap:5px; min-width:0; }
+.guide-download-card strong { color:#173b48; font-size:15px; }
+.guide-download-card span { color:#687e79; font-size:13px; line-height:1.55; }
+.guide-download-card .button { white-space:nowrap; }
+@media(max-width:600px) {
+  .guide-data-table th, .guide-data-table td { padding:10px; font-size:12px; }
+  .guide-download-card { align-items:stretch; }
+  .guide-download-card .button { width:100%; justify-content:center; }
+}
