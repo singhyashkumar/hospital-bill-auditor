@@ -1,5 +1,23 @@
-import { BENCHMARKS, DATASET_META } from './benchmark-data.js';
-import { analyzeBill, buildLetter, buildQuestions } from './audit-engine.js';
+type AuditEngineModule = typeof import('./audit-engine.js');
+type BenchmarkDataModule = typeof import('./benchmark-data.js');
+
+let auditEnginePromise: Promise<AuditEngineModule> | null = null;
+let benchmarkDataPromise: Promise<BenchmarkDataModule> | null = null;
+let auditEngineModule: AuditEngineModule | null = null;
+
+function loadAuditEngine(): Promise<AuditEngineModule> {
+  if (!auditEnginePromise) {
+    auditEnginePromise = import('./audit-engine.js').then((module) => {
+      auditEngineModule = module;
+      return module;
+    });
+  }
+  return auditEnginePromise;
+}
+function loadBenchmarkData(): Promise<BenchmarkDataModule> {
+  if (!benchmarkDataPromise) benchmarkDataPromise = import('./benchmark-data.js');
+  return benchmarkDataPromise;
+}
 import { parseBillText } from './bill-parser.js';
 import type { AppState, AuditContext, AuditFlagType, AuditReport, BillRow, TesseractWorker } from './types.js';
 
@@ -213,12 +231,15 @@ function renderRows(): void {
   }
   els.count.textContent = state.rows.length + ' line item' + (state.rows.length === 1 ? '' : 's');
 }
-function syncLetter(): void {
-  const questions = state.audit ? buildQuestions(state.audit) : [];
+async function syncLetter(): Promise<void> {
+  let engine: AuditEngineModule;
+  try { engine = await loadAuditEngine(); }
+  catch { showToast('The letter helper could not load. Please try again.'); return; }
+  const questions = state.audit ? engine.buildQuestions(state.audit) : [];
   const list = questions.length ? questions.map((q) => '<li>' + escapeHtml(q) + '</li>').join('')
     : '<li>No automated questions were triggered. You can still request an explanation of any unclear item.</li>';
   els.questions.innerHTML = '<h4>Questions to ask</h4><ul>' + list + '</ul>';
-  els.letter.textContent = buildLetter({
+  els.letter.textContent = engine.buildLetter({
     hospitalName: $<HTMLInputElement>('#hospitalName').value,
     billNumber: $<HTMLInputElement>('#billNumber').value,
     questions,
@@ -257,7 +278,7 @@ function renderResults(audit: AuditReport): void {
       ? '<div class="finding-explanation"><span class="finding-section-label">WHY THIS APPEARS</span><p>' +
         escapeHtml(details) + '</p></div>'
       : '';
-    const questions = buildQuestions({ items:[entry] });
+    const questions = auditEngineModule?.buildQuestions({ items:[entry] }) ?? [];
     const questionText = questions.length
       ? questions.join(' ')
       : 'Please confirm that this service was provided, the quantity is correct and the billed amount follows the applicable tariff.';
@@ -345,7 +366,7 @@ function getAuditContext(): AuditContext {
     empanelledHospital: $<HTMLSelectElement>('#empanelledHospital').value as AuditContext['empanelledHospital'],
   };
 }
-function runAudit(): void {
+async function runAudit(): Promise<void> {
   const validation: string[] = [];
   if (!state.rows.length) validation.push('Add at least one bill entry.');
   if (!$<HTMLSelectElement>('#cityTier').value) validation.push('Select a hospital city category or choose Not sure.');
@@ -361,8 +382,13 @@ function runAudit(): void {
   }
   els.validation.textContent = '';
   const context = getAuditContext();
-  state.audit = analyzeBill(state.rows, context, BENCHMARKS, state.confirmedMatches);
-  renderResults(state.audit);
+  try {
+    const [engine, benchmarkData] = await Promise.all([loadAuditEngine(), loadBenchmarkData()]);
+    state.audit = engine.analyzeBill(state.rows, context, benchmarkData.BENCHMARKS, state.confirmedMatches);
+    renderResults(state.audit);
+  } catch {
+    els.validation.textContent = 'The review engine could not load. Check your internet connection and try again.';
+  }
 }
 function loadSample(): void {
   state.confirmedMatches = {};
@@ -475,8 +501,8 @@ els.table.addEventListener('click', (event) => {
   els.results.hidden = true;
 });
 $('#addLine').addEventListener('click', () => { state.audit = null; els.results.hidden = true; addRow(); });
-$('#runAudit').addEventListener('click', runAudit);
-els.findings.addEventListener('click', (event) => {
+$('#runAudit').addEventListener('click', () => { void runAudit(); });
+els.findings.addEventListener('click', async (event) => {
   if (!(event.target instanceof Element)) return;
   const button = event.target.closest<HTMLButtonElement>('button[data-confirm-match]');
   if (!button || !state.audit) return;
@@ -485,16 +511,21 @@ els.findings.addEventListener('click', (event) => {
   if (!rowId || !code) return;
   const entry = state.audit.items.find((item) => item.row.id === rowId);
   if (!entry || entry.match.matchLevel !== 'possible' || entry.match.item?.code !== code) return;
-  state.confirmedMatches[rowId] = code;
-  state.audit = analyzeBill(state.rows, getAuditContext(), BENCHMARKS, state.confirmedMatches);
-  renderResults(state.audit);
-  showToast('Match confirmed by you. The selected reference comparison is now shown.');
+  try {
+    const [engine, benchmarkData] = await Promise.all([loadAuditEngine(), loadBenchmarkData()]);
+    state.confirmedMatches[rowId] = code;
+    state.audit = engine.analyzeBill(state.rows, getAuditContext(), benchmarkData.BENCHMARKS, state.confirmedMatches);
+    renderResults(state.audit);
+    showToast('Match confirmed by you. The selected reference comparison is now shown.');
+  } catch {
+    showToast('The review engine could not load. Please try again.');
+  }
 });
 $('#loadSample').addEventListener('click', loadSample);
 $('#printReport').addEventListener('click', () => window.print());
 $('#downloadCsv').addEventListener('click', downloadCsv);
 $('#copyLetter').addEventListener('click', async () => {
-  syncLetter();
+  await syncLetter();
   try {
     await navigator.clipboard.writeText(els.letter.textContent ?? '');
     showToast('Draft letter copied.');
@@ -502,8 +533,8 @@ $('#copyLetter').addEventListener('click', async () => {
     showToast('Clipboard access is unavailable. Select and copy the letter manually.');
   }
 });
-$('#hospitalName').addEventListener('input', syncLetter);
-$('#billNumber').addEventListener('input', syncLetter);
+$('#hospitalName').addEventListener('input', () => { void syncLetter(); });
+$('#billNumber').addEventListener('input', () => { void syncLetter(); });
 $('#billContext').addEventListener('change', () => {
   state.audit = null;
   els.results.hidden = true;
@@ -526,4 +557,3 @@ window.addEventListener('pagehide', () => {
   state.tesseractWorker?.terminate?.();
   state.tesseractWorker = null;
 });
-console.info('CheckMyBill reference dataset:', DATASET_META);
