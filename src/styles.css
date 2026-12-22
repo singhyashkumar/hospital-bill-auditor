@@ -2976,3 +2976,101 @@ img.brand-mark {
   flex: 0 0 auto;
   object-fit: contain;
 }
+
+
+/* Search-guide quick summaries: make key answers easy to scan on phones. */
+.guide-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 18px 0 24px;
+}
+.guide-quick-grid > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 82px;
+  padding: 13px 14px;
+  border: 1px solid #dfeae3;
+  border-radius: 13px;
+  background: linear-gradient(145deg, #f5faf6, #ffffff);
+}
+.guide-quick-grid strong {
+  color: var(--navy);
+  font-size: 14px;
+  line-height: 1.3;
+}
+.guide-quick-grid span {
+  color: #627975;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.bill-example-card {
+  margin: 20px 0 24px;
+  padding: 18px;
+  border: 1px solid #dce9e2;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #f3faf5, #ffffff);
+  box-shadow: 0 8px 24px rgba(16,44,59,.045);
+}
+.bill-example-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #26816d;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .8px;
+}
+.bill-example-top strong {
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: #e6f3eb;
+  color: #287762;
+  letter-spacing: .2px;
+}
+.bill-example-card h3 {
+  margin: 13px 0 12px;
+  color: var(--navy);
+  font-size: 17px;
+}
+.bill-example-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.bill-example-fields > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid #e3ece6;
+  border-radius: 10px;
+  background: #fff;
+}
+.bill-example-fields span {
+  color: #71837d;
+  font-size: 11px;
+}
+.bill-example-fields strong {
+  color: #1f4553;
+  font-size: 13px;
+}
+.bill-example-card > small {
+  display: block;
+  margin-top: 12px;
+  color: #74857f;
+  font-size: 11px;
+  line-height: 1.5;
+}
+@media (min-width: 760px) {
+  .guide-quick-grid {
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  }
+  .bill-example-fields {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
