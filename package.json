@@ -7,7 +7,7 @@
   "scripts": {
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "build": "tsc -p tsconfig.json && mkdir -p dist && cp index.html dist/index.html && cp favicon.svg dist/favicon.svg && cp favicon.png dist/favicon.png && cp -R assets dist/assets && mkdir -p dist/assets/fonts && cp node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2 dist/assets/fonts/ && cp node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2 dist/assets/fonts/ && cp src/styles.css dist/styles.css && cp -R pages/. dist/ && cp robots.txt sitemap.xml ads.txt dist/",
+    "build": "tsc -p tsconfig.json && mkdir -p dist && cp index.html dist/index.html && cp favicon.svg dist/favicon.svg && cp favicon.png dist/favicon.png && cp -R assets dist/assets && mkdir -p dist/assets/fonts && cp node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2 dist/assets/fonts/ && cp node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2 dist/assets/fonts/ && node scripts/generate-responsive-images.mjs && cp src/styles.css dist/styles.css && cp -R pages/. dist/ && cp robots.txt sitemap.xml ads.txt dist/",
     "serve": "python3 -m http.server 4173 --directory dist"
   },
   "license": "MIT",
@@ -15,6 +15,7 @@
     "tsx": "4.20.6",
     "typescript": "5.9.3",
     "@fontsource-variable/dm-sans": "5.3.1",
-    "@fontsource-variable/manrope": "5.3.2"
+    "@fontsource-variable/manrope": "5.3.2",
+    "sharp": "0.35.6"
   }
 }
