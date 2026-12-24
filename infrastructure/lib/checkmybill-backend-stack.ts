@@ -87,7 +87,6 @@ export class CheckMyBillBackendStack extends cdk.Stack {
     vpc.addInterfaceEndpoint('SecretsManagerEndpoint', {
       service: ec2.InterfaceVpcEndpointAwsService.SECRETS_MANAGER,
       privateDnsEnabled: true,
-      privateDnsOnlyForInboundResolverEndpoint: false,
       securityGroups: [secretsEndpointSecurityGroup],
       subnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
     });
@@ -221,13 +220,14 @@ export class CheckMyBillBackendStack extends cdk.Stack {
       logRetention: logs.RetentionDays.ONE_MONTH,
     });
 
-    new cdk.CustomResource(this, 'DatabaseSchemaBootstrap', {
+    const databaseSchemaBootstrap = new cdk.CustomResource(this, 'DatabaseSchemaBootstrap', {
       serviceToken: databaseBootstrapProvider.serviceToken,
       properties: {
         SchemaVersion: '2026-12-24-001',
         DatabaseName: 'checkmybill',
       },
     });
+    databaseSchemaBootstrap.node.addDependency(database);
 
     const userPool = new cognito.UserPool(this, 'UserPool', {
       userPoolName: `${appName}-${stage}-users`,
