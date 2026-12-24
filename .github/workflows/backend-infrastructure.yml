@@ -1,0 +1,44 @@
+name: Backend infrastructure checks
+
+on:
+  push:
+    branches: [main, feature/aws-backend-foundation]
+    paths:
+      - 'infrastructure/**'
+      - '.github/workflows/backend-infrastructure.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'infrastructure/**'
+      - '.github/workflows/backend-infrastructure.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-infrastructure-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Type-check and synthesize AWS infrastructure
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infrastructure
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: infrastructure/package-lock.json
+      - name: Install infrastructure dependencies
+        run: npm install --no-audit --no-fund
+      - name: Type-check infrastructure
+        run: npm run typecheck
+      - name: Synthesize CloudFormation templates
+        run: npm run synth
