@@ -164,7 +164,8 @@ export async function handler(event: APIGatewayProxyEventV2): Promise<APIGateway
 
     if (method === 'DELETE' && path === '/v1/me') {
       const userSub = getUserSub(event);
-      const username = getClaims(event)['cognito:username'];
+      const claims = getClaims(event);
+      const username = claims.username ?? claims['cognito:username'];
       if (!userSub || typeof username !== 'string' || username.length > 128) {
         return response(401, { error: 'AUTHENTICATION_REQUIRED' });
       }
