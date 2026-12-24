@@ -20,6 +20,13 @@ jobs:
       run:
         working-directory: infrastructure
     steps:
+      - name: Restrict AWS deployment to main
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::AWS deployment is permitted only from the main branch."
+            exit 1
+          fi
+
       - name: Check deployment role configuration
         env:
           AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
