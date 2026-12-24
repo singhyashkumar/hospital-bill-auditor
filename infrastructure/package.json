@@ -1,0 +1,28 @@
+{
+  "name": "checkmybill-infrastructure",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "synth": "cdk synth --quiet",
+    "diff": "cdk diff",
+    "deploy": "cdk deploy --require-approval never"
+  },
+  "dependencies": {
+    "@aws-sdk/client-secrets-manager": "3.950.0",
+    "aws-cdk-lib": "2.279.0",
+    "constructs": "10.5.0",
+    "zod": "4.1.13",
+    "@aws-sdk/client-rds-data": "^3.950.0",
+    "@aws-sdk/client-cognito-identity-provider": "^3.950.0"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "8.10.160",
+    "@types/node": "24.10.1",
+    "aws-cdk": "2.1151.0",
+    "esbuild": "0.27.1",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3"
+  }
+}

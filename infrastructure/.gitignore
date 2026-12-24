@@ -1,0 +1,8 @@
+node_modules/
+dist/
+cdk.out/
+coverage/
+certs/*.pem
+*.log
+.env
+.env.*

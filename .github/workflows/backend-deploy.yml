@@ -1,0 +1,63 @@
+name: Deploy CheckMyBill AWS development backend
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: checkmybill-aws-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy development backend
+    runs-on: ubuntu-latest
+    environment: aws-dev
+    defaults:
+      run:
+        working-directory: infrastructure
+    steps:
+      - name: Check deployment role configuration
+        env:
+          AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+        run: |
+          if [ -z "$AWS_DEPLOY_ROLE_ARN" ]; then
+            echo "::error::Set the AWS_DEPLOY_ROLE_ARN variable in the aws-dev GitHub environment first."
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Obtain short-lived AWS credentials through GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-south-1
+          mask-aws-account-id: true
+
+      - name: Verify AWS identity
+        run: aws sts get-caller-identity
+
+      - name: Install backend dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Rebuild native esbuild binary
+        run: npm rebuild esbuild
+
+      - name: Type-check backend infrastructure
+        run: npm run typecheck
+
+      - name: Synthesize CloudFormation templates
+        run: npm run synth
+
+      - name: Deploy development stack
+        run: npm run deploy -- --context stage=dev
