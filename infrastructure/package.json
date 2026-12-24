@@ -15,8 +15,8 @@
     "aws-cdk-lib": "2.279.0",
     "constructs": "10.5.0",
     "zod": "4.1.13",
-    "@aws-sdk/client-rds-data": "3.950.0",
-    "@aws-sdk/client-cognito-identity-provider": "3.950.0"
+    "@aws-sdk/client-rds-data": "^3.950.0",
+    "@aws-sdk/client-cognito-identity-provider": "^3.950.0"
   },
   "devDependencies": {
     "@types/aws-lambda": "8.10.160",
