@@ -50,9 +50,9 @@ export class CheckMyBillBackendStack extends cdk.Stack {
     });
 
     const database = new rds.DatabaseCluster(this, 'PostgresCluster', {
-      databaseName: 'checkmybill',
+      defaultDatabaseName: 'checkmybill',
       engine: rds.DatabaseClusterEngine.auroraPostgres({
-        version: rds.AuroraPostgresEngineVersion.of('17.4'),
+        version: rds.AuroraPostgresEngineVersion.of('17.4', '17'),
       }),
       writer: rds.ClusterInstance.serverlessV2('writer'),
       serverlessV2MinCapacity: 0,
