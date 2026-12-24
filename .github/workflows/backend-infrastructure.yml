@@ -36,6 +36,8 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Rebuild native esbuild binary
         run: npm rebuild esbuild
+      - name: Run backend security and infrastructure tests
+        run: npm test
       - name: Type-check infrastructure
         run: npm run typecheck
       - name: Synthesize CloudFormation templates
