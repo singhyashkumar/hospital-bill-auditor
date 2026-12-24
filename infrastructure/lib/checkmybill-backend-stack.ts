@@ -57,7 +57,7 @@ export class CheckMyBillBackendStack extends cdk.Stack {
         beforeBundling: () => [],
         beforeInstall: () => [],
         afterBundling: (_inputDir: string, outputDir: string) => [
-          `cp "${caBundlePath}" "${outputDir}/global-bundle.pem"`,
+          `if [ -f "${caBundlePath}" ]; then cp "${caBundlePath}" "${outputDir}/global-bundle.pem"; else echo "RDS CA bundle is fetched by npm run synth"; fi`,
         ],
       },
     };
