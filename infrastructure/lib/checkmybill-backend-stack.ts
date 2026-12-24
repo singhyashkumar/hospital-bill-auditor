@@ -137,7 +137,7 @@ export class CheckMyBillBackendStack extends cdk.Stack {
       timeout: Duration.minutes(5),
       reservedConcurrentExecutions: 1,
       vpc: props.network.vpc,
-      vpcSubnets: { subnetType: cdk.aws_ec2.SubnetType.PRIVATE_ISOLATED },
+      vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
       securityGroups: [props.network.applicationSecurityGroup],
       environment: {
         ...commonEnvironment,
