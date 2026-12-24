@@ -1,0 +1,76 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Creates a GitHub Actions OIDC provider (if needed) and a repository/environment
+  scoped role that can assume only this account's AWS CDK bootstrap roles in Mumbai.
+
+Parameters:
+  CreateNewOidcProvider:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+    Description: Set false only if this AWS account already has the GitHub Actions OIDC provider.
+
+  ExistingOidcProviderArn:
+    Type: String
+    Default: ''
+    Description: Required only when CreateNewOidcProvider is false. Use the existing token.actions.githubusercontent.com provider ARN.
+
+Conditions:
+  ShouldCreateOidcProvider: !Equals [!Ref CreateNewOidcProvider, 'true']
+
+Resources:
+  GitHubActionsOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: ShouldCreateOidcProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+
+  CheckMyBillGitHubActionsDeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: CheckMyBillGitHubActionsDeploy-dev
+      Description: GitHub Actions role for the CheckMyBill dev deployment. It can assume only this account's CDK bootstrap roles in ap-south-1.
+      Path: /checkmybill/
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: GitHubActionsOidcTrust
+            Effect: Allow
+            Principal:
+              Federated: !If
+                - ShouldCreateOidcProvider
+                - !Ref GitHubActionsOidcProvider
+                - !Ref ExistingOidcProviderArn
+            Action:
+              - sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: repo:singhyashkumar/hospital-bill-auditor:environment:aws-dev
+      Policies:
+        - PolicyName: AssumeOnlyCheckMyBillCdkBootstrapRoles
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: AssumeMumbaiCdkBootstrapRoles
+                Effect: Allow
+                Action:
+                  - sts:AssumeRole
+                Resource:
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-hnb659fds-deploy-role-${AWS::AccountId}-ap-south-1
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-hnb659fds-file-publishing-role-${AWS::AccountId}-ap-south-1
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-hnb659fds-image-publishing-role-${AWS::AccountId}-ap-south-1
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-hnb659fds-lookup-role-${AWS::AccountId}-ap-south-1
+
+Outputs:
+  DeploymentRoleArn:
+    Description: Copy this value into the GitHub aws-dev environment as AWS_DEPLOY_ROLE_ARN.
+    Value: !GetAtt CheckMyBillGitHubActionsDeployRole.Arn
+
+  OidcProviderArn:
+    Condition: ShouldCreateOidcProvider
+    Description: GitHub Actions OIDC provider created by this stack.
+    Value: !Ref GitHubActionsOidcProvider
