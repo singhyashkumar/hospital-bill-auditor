@@ -1,16 +1,23 @@
-import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
+import {
+  AdminDeleteUserCommand,
+  CognitoIdentityProviderClient,
+} from '@aws-sdk/client-cognito-identity-provider';
+import {
+  ExecuteStatementCommand,
+  RDSDataClient,
+  type SqlParameter,
+} from '@aws-sdk/client-rds-data';
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
-import { readFileSync } from 'node:fs';
-import { Pool } from 'pg';
 import { z } from 'zod';
 
-const secrets = new SecretsManagerClient({ region: process.env.AWS_REGION });
-let poolPromise: Promise<Pool> | undefined;
+const dataApi = new RDSDataClient({ region: process.env.AWS_REGION });
+const cognito = new CognitoIdentityProviderClient({ region: process.env.AWS_REGION });
 
 const reviewSchema = z.object({
   displayName: z.string().trim().min(2).max(60).optional(),
   rating: z.number().int().min(1).max(5),
   reviewText: z.string().trim().min(15).max(1500),
+  website: z.string().max(0).optional(),
 }).strict();
 
 const auditSchema = z.object({
@@ -50,7 +57,7 @@ function parseBody(event: APIGatewayProxyEventV2): unknown {
 }
 
 function getClaims(event: APIGatewayProxyEventV2): Record<string, unknown> {
-  // The public routes have no authorizer; private routes receive JWT claims from API Gateway.
+  // Public routes have no authorizer; private routes receive JWT claims.
   const context = event.requestContext as typeof event.requestContext & {
     authorizer?: { jwt?: { claims?: Record<string, unknown> } };
   };
@@ -76,48 +83,55 @@ function isAdministrator(event: APIGatewayProxyEventV2): boolean {
   return false;
 }
 
-async function database(): Promise<Pool> {
-  if (!poolPromise) {
-    poolPromise = (async () => {
-      const secretArn = process.env.DB_SECRET_ARN;
-      const host = process.env.DB_HOST;
-      const databaseName = process.env.DB_NAME;
-      if (!secretArn || !host || !databaseName) {
-        throw new Error('Database configuration is incomplete.');
-      }
-
-      const secretResult = await secrets.send(new GetSecretValueCommand({ SecretId: secretArn }));
-      if (!secretResult.SecretString) throw new Error('Database credentials are unavailable.');
-      const credentials = JSON.parse(secretResult.SecretString) as { username?: string; password?: string };
-      if (!credentials.username || !credentials.password) {
-        throw new Error('Database credentials are incomplete.');
-      }
-
-      return new Pool({
-        host,
-        port: Number(process.env.DB_PORT ?? 5432),
-        database: databaseName,
-        user: credentials.username,
-        password: credentials.password,
-        ssl: {
-          rejectUnauthorized: true,
-          ca: readFileSync(process.env.RDS_CA_BUNDLE_PATH ?? '/var/task/ap-south-1-bundle.pem', 'utf8'),
-        },
-        max: 2,
-        idleTimeoutMillis: 10_000,
-        connectionTimeoutMillis: 5_000,
-        allowExitOnIdle: true,
-      });
-    })().catch((error: unknown) => {
-      poolPromise = undefined;
-      throw error;
-    });
+function toSqlParameter(name: string, value: unknown): SqlParameter {
+  if (value === null || value === undefined) return { name, value: { isNull: true } };
+  if (typeof value === 'string') return { name, value: { stringValue: value } };
+  if (typeof value === 'boolean') return { name, value: { booleanValue: value } };
+  if (typeof value === 'number') {
+    return Number.isInteger(value)
+      ? { name, value: { longValue: value } }
+      : { name, value: { doubleValue: value } };
   }
-  return poolPromise;
+  throw new Error('UNSUPPORTED_SQL_PARAMETER');
 }
 
-function adminDenied(event: APIGatewayProxyEventV2): boolean {
-  return !getUserSub(event) || !isAdministrator(event);
+async function query(
+  sql: string,
+  values: unknown[] = [],
+): Promise<{ rows: Array<Record<string, unknown>>; rowCount: number }> {
+  const parameters: SqlParameter[] = [];
+  let statement = sql;
+  values.forEach((value, index) => {
+    const number = index + 1;
+    statement = statement.replace(new RegExp('\\$' + number + '(?![0-9])', 'g'), ':p' + number);
+    parameters.push(toSqlParameter('p' + number, value));
+  });
+
+  const resourceArn = process.env.DB_CLUSTER_ARN;
+  const secretArn = process.env.DB_SECRET_ARN;
+  const databaseName = process.env.DB_NAME;
+  if (!resourceArn || !secretArn || !databaseName) {
+    throw new Error('DATABASE_CONFIGURATION_MISSING');
+  }
+
+  const result = await dataApi.send(new ExecuteStatementCommand({
+    resourceArn,
+    secretArn,
+    database: databaseName,
+    sql: statement,
+    parameters,
+    formatRecordsAs: 'JSON',
+  }));
+
+  const rows = result.formattedRecords
+    ? JSON.parse(result.formattedRecords) as Array<Record<string, unknown>>
+    : [];
+  return {
+    rows,
+    rowCount: typeof result.numberOfRecordsUpdated === 'number'
+      ? result.numberOfRecordsUpdated
+      : rows.length,
+  };
 }
 
 export async function handler(event: APIGatewayProxyEventV2): Promise<APIGatewayProxyStructuredResultV2> {
@@ -135,8 +149,7 @@ export async function handler(event: APIGatewayProxyEventV2): Promise<APIGateway
       const claims = getClaims(event);
       const email = typeof claims.email === 'string' ? claims.email.slice(0, 320) : null;
       const displayName = typeof claims.name === 'string' ? claims.name.slice(0, 80) : null;
-      const db = await database();
-      const result = await db.query(
+      const result = await query(
         `INSERT INTO user_profiles (cognito_sub, email, display_name)
          VALUES ($1, $2, $3)
          ON CONFLICT (cognito_sub)
@@ -149,9 +162,28 @@ export async function handler(event: APIGatewayProxyEventV2): Promise<APIGateway
       return response(200, { user: result.rows[0] });
     }
 
+    if (method === 'DELETE' && path === '/v1/me') {
+      const userSub = getUserSub(event);
+      const username = getClaims(event)['cognito:username'];
+      if (!userSub || typeof username !== 'string' || username.length > 128) {
+        return response(401, { error: 'AUTHENTICATION_REQUIRED' });
+      }
+
+      // Delete user-owned database records first. Saved audit summaries cascade
+      // from the profile; public community reviews are separate submissions.
+      await query('DELETE FROM user_profiles WHERE cognito_sub = $1', [userSub]);
+
+      const userPoolId = process.env.USER_POOL_ID;
+      if (!userPoolId) throw new Error('USER_POOL_CONFIGURATION_MISSING');
+      await cognito.send(new AdminDeleteUserCommand({
+        UserPoolId: userPoolId,
+        Username: username,
+      }));
+      return response(200, { deleted: true });
+    }
+
     if (method === 'GET' && path === '/v1/reviews') {
-      const db = await database();
-      const result = await db.query(
+      const result = await query(
         `SELECT id, display_name AS "displayName", rating, review_text AS "reviewText", submitted_at AS "submittedAt"
          FROM public_reviews WHERE status = 'approved'
          ORDER BY submitted_at DESC LIMIT 20`,
@@ -161,9 +193,8 @@ export async function handler(event: APIGatewayProxyEventV2): Promise<APIGateway
 
     if (method === 'POST' && path === '/v1/reviews') {
       const parsed = reviewSchema.safeParse(parseBody(event));
-      if (!parsed.success) return response(400, { error: 'INVALID_REVIEW', details: parsed.error.issues.map((issue) => issue.path.join('.')) });
-      const db = await database();
-      const result = await db.query(
+      if (!parsed.success) return response(400, { error: 'INVALID_REVIEW' });
+      const result = await query(
         `INSERT INTO public_reviews (display_name, rating, review_text)
          VALUES ($1, $2, $3)
          RETURNING id, status, submitted_at AS "submittedAt"`,
@@ -175,8 +206,7 @@ export async function handler(event: APIGatewayProxyEventV2): Promise<APIGateway
     if (method === 'GET' && path === '/v1/audits') {
       const userSub = getUserSub(event);
       if (!userSub) return response(401, { error: 'AUTHENTICATION_REQUIRED' });
-      const db = await database();
-      const result = await db.query(
+      const result = await query(
         `SELECT id, title, total_billed AS "totalBilled",
                 flagged_item_count AS "flaggedItemCount",
                 matched_item_count AS "matchedItemCount",
@@ -193,15 +223,21 @@ export async function handler(event: APIGatewayProxyEventV2): Promise<APIGateway
       const userSub = getUserSub(event);
       if (!userSub) return response(401, { error: 'AUTHENTICATION_REQUIRED' });
       const parsed = auditSchema.safeParse(parseBody(event));
-      if (!parsed.success) return response(400, { error: 'INVALID_AUDIT_SUMMARY', details: parsed.error.issues.map((issue) => issue.path.join('.')) });
-      const db = await database();
+      if (!parsed.success) return response(400, { error: 'INVALID_AUDIT_SUMMARY' });
       const { title, summary } = parsed.data;
-      const result = await db.query(
+      const result = await query(
         `INSERT INTO saved_audits
           (cognito_sub, title, total_billed, flagged_item_count, matched_item_count, unmatched_item_count, consented_at)
          VALUES ($1, $2, $3, $4, $5, $6, NOW())
          RETURNING id, title, created_at AS "createdAt"`,
-        [userSub, title, summary.totalBilled, summary.flaggedItemCount, summary.matchedItemCount, summary.unmatchedItemCount],
+        [
+          userSub,
+          title,
+          summary.totalBilled,
+          summary.flaggedItemCount,
+          summary.matchedItemCount,
+          summary.unmatchedItemCount,
+        ],
       );
       return response(201, { audit: result.rows[0] });
     }
@@ -211,8 +247,7 @@ export async function handler(event: APIGatewayProxyEventV2): Promise<APIGateway
       if (!userSub) return response(401, { error: 'AUTHENTICATION_REQUIRED' });
       const auditId = event.pathParameters?.auditId;
       if (!auditId || !/^[0-9a-f-]{36}$/i.test(auditId)) return response(400, { error: 'INVALID_AUDIT_ID' });
-      const db = await database();
-      const result = await db.query(
+      const result = await query(
         'DELETE FROM saved_audits WHERE id = $1 AND cognito_sub = $2 RETURNING id',
         [auditId, userSub],
       );
@@ -220,9 +255,10 @@ export async function handler(event: APIGatewayProxyEventV2): Promise<APIGateway
     }
 
     if (method === 'GET' && path === '/v1/admin/reviews') {
-      if (adminDenied(event)) return response(403, { error: 'ADMIN_ACCESS_REQUIRED' });
-      const db = await database();
-      const result = await db.query(
+      if (!getUserSub(event) || !isAdministrator(event)) {
+        return response(403, { error: 'ADMIN_ACCESS_REQUIRED' });
+      }
+      const result = await query(
         `SELECT id, display_name AS "displayName", rating, review_text AS "reviewText",
                 status, submitted_at AS "submittedAt"
          FROM public_reviews WHERE status = 'pending'
@@ -240,8 +276,7 @@ export async function handler(event: APIGatewayProxyEventV2): Promise<APIGateway
       if (!body || !['approved', 'rejected'].includes(String(body.status))) {
         return response(400, { error: 'INVALID_REVIEW_STATUS' });
       }
-      const db = await database();
-      const result = await db.query(
+      const result = await query(
         `UPDATE public_reviews
          SET status = $1, reviewed_at = NOW(), reviewed_by_sub = $2
          WHERE id = $3 AND status = 'pending'
