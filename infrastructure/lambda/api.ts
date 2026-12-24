@@ -50,8 +50,11 @@ function parseBody(event: APIGatewayProxyEventV2): unknown {
 }
 
 function getClaims(event: APIGatewayProxyEventV2): Record<string, unknown> {
-  const claims = event.requestContext.authorizer?.jwt?.claims;
-  return (claims ?? {}) as Record<string, unknown>;
+  // The public routes have no authorizer; private routes receive JWT claims from API Gateway.
+  const context = event.requestContext as typeof event.requestContext & {
+    authorizer?: { jwt?: { claims?: Record<string, unknown> } };
+  };
+  return context.authorizer?.jwt?.claims ?? {};
 }
 
 function getUserSub(event: APIGatewayProxyEventV2): string | null {
