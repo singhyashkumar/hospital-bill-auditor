@@ -26,7 +26,8 @@ export class CheckMyBillBackendStack extends cdk.Stack {
     const appName = 'checkmybill';
     const stage = props.stage;
     const lambdaRuntime = lambda.Runtime.NODEJS_24_X;
-    const caBundlePath = path.join(__dirname, '../certs/ap-south-1-bundle.pem');
+    const caBundleFileName = `${this.region}-bundle.pem`;
+    const caBundlePath = path.join(__dirname, '../certs', caBundleFileName);
 
     // Isolated subnets and no NAT gateways keep the database private and avoid
     // the recurring cost of NAT gateways. Only the Secrets Manager interface
@@ -149,7 +150,7 @@ export class CheckMyBillBackendStack extends cdk.Stack {
       DB_PORT: database.dbInstanceEndpointPort,
       DB_NAME: 'checkmybill',
       DB_SECRET_ARN: applicationDatabaseSecret.secretArn,
-      RDS_CA_BUNDLE_PATH: '/var/task/ap-south-1-bundle.pem',
+      RDS_CA_BUNDLE_PATH: `/var/task/${caBundleFileName}`,
       NODE_OPTIONS: '--enable-source-maps',
     };
 
