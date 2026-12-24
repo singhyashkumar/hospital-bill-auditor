@@ -36,6 +36,8 @@ jobs:
           node-version: 24
       - name: Install infrastructure dependencies
         run: npm install --no-audit --no-fund
+      - name: Rebuild native esbuild binary
+        run: npm rebuild esbuild
       - name: Type-check infrastructure
         run: npm run typecheck
       - name: Synthesize CloudFormation templates
