@@ -5,7 +5,6 @@
   "type": "commonjs",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "fetch:rds-ca": "node scripts/fetch-rds-ca.mjs",
     "synth": "cdk synth --quiet",
     "diff": "cdk diff",
     "deploy": "cdk deploy --require-approval never"
