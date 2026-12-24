@@ -197,7 +197,7 @@ export class CheckMyBillBackendStack extends cdk.Stack {
         DB_NAME: 'checkmybill',
         ADMIN_SECRET_ARN: database.secret.secretArn,
         APP_SECRET_ARN: applicationDatabaseSecret.secretArn,
-        RDS_CA_BUNDLE_PATH: '/var/task/ap-south-1-bundle.pem',
+        RDS_CA_BUNDLE_PATH: `/var/task/${caBundleFileName}`,
         NODE_OPTIONS: '--enable-source-maps',
       },
       bundling: {
