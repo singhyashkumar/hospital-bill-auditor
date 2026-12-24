@@ -6,7 +6,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "fetch:rds-ca": "node scripts/fetch-rds-ca.mjs",
-    "synth": "npm run fetch:rds-ca && cdk synth --quiet",
+    "synth": "cdk synth --quiet",
     "diff": "cdk diff",
     "deploy": "cdk deploy --require-approval never"
   },
@@ -14,13 +14,13 @@
     "@aws-sdk/client-secrets-manager": "3.950.0",
     "aws-cdk-lib": "2.279.0",
     "constructs": "10.5.0",
-    "pg": "8.16.3",
-    "zod": "4.1.13"
+    "zod": "4.1.13",
+    "@aws-sdk/client-rds-data": "3.950.0",
+    "@aws-sdk/client-cognito-identity-provider": "3.950.0"
   },
   "devDependencies": {
     "@types/aws-lambda": "8.10.160",
     "@types/node": "24.10.1",
-    "@types/pg": "8.15.6",
     "aws-cdk": "2.1151.0",
     "esbuild": "0.27.1",
     "tsx": "4.20.6",
