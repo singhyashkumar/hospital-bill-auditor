@@ -2,15 +2,13 @@ name: Backend infrastructure checks
 
 on:
   push:
-    branches: [main, feature/aws-backend-foundation]
+    branches: [main]
     paths:
       - 'infrastructure/**'
-      - '.github/workflows/backend-infrastructure.yml'
   pull_request:
     branches: [main]
     paths:
       - 'infrastructure/**'
-      - '.github/workflows/backend-infrastructure.yml'
   workflow_dispatch:
 
 permissions:
