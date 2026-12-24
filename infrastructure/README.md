@@ -80,9 +80,10 @@ npx --yes aws-cdk@2.1151.0 bootstrap aws://YOUR_12_DIGIT_ACCOUNT_ID/ap-south-1
 1. Open the GitHub repository **singhyashkumar/hospital-bill-auditor**.
 2. Select **Settings → Environments → New environment**.
 3. Name it exactly `aws-dev` and save it.
-4. Open that environment and choose **Add environment variable**.
-5. Set the variable name to `AWS_DEPLOY_ROLE_ARN`.
-6. Paste the `DeploymentRoleArn` output from CloudFormation as its value and save.
+4. In the environment's deployment branch rules, allow only the `main` branch. Save the rule.
+5. Open that environment and choose **Add environment variable**.
+6. Set the variable name to `AWS_DEPLOY_ROLE_ARN`.
+7. Paste the `DeploymentRoleArn` output from CloudFormation as its value and save.
 
 This is an ARN, not a password or secret key. The workflow uses GitHub OIDC to obtain short-lived AWS credentials; no IAM user access key is stored in the repository.
 
