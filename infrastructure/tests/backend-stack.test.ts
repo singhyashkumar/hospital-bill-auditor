@@ -29,7 +29,7 @@ function backendTemplates(): { network: Template; backend: Template } {
   };
 }
 
-test('creates two private database subnets and no NAT gateway', () => {
+test('creates three private database subnets and no NAT gateway', () => {
   const { network } = backendTemplates();
   network.resourceCountIs('AWS::EC2::Subnet', 3);
   network.resourceCountIs('AWS::EC2::NatGateway', 0);
