@@ -50,6 +50,9 @@ jobs:
       - name: Install backend dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Rebuild native esbuild binary
+        run: npm rebuild esbuild
+
       - name: Type-check backend infrastructure
         run: npm run typecheck
 
