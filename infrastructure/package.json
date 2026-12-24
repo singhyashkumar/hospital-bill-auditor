@@ -5,18 +5,18 @@
   "type": "commonjs",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "synth": "cdk synth --quiet",
+    "synth": "npm run fetch:rds-ca && cdk synth --quiet --context phase=backend --context databaseHost=ci.cluster-example.ap-south-1.rds.amazonaws.com --context databaseResourceId=cluster-CHECKMYBILLTEST",
     "diff": "cdk diff",
     "deploy": "cdk deploy --require-approval never",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "fetch:rds-ca": "node scripts/fetch-rds-ca.mjs"
   },
   "dependencies": {
-    "@aws-sdk/client-secrets-manager": "3.950.0",
     "aws-cdk-lib": "2.279.0",
     "constructs": "10.5.0",
     "zod": "4.1.13",
-    "@aws-sdk/client-rds-data": "^3.950.0",
-    "@aws-sdk/client-cognito-identity-provider": "^3.950.0"
+    "@aws-sdk/rds-signer": "^3.1152.0",
+    "pg": "8.16.3"
   },
   "devDependencies": {
     "@types/aws-lambda": "8.10.160",
@@ -24,6 +24,7 @@
     "aws-cdk": "2.1151.0",
     "esbuild": "0.27.1",
     "tsx": "4.20.6",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "@types/pg": "8.15.6"
   }
 }
