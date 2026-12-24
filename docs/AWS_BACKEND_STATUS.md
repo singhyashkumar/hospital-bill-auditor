@@ -6,39 +6,46 @@ Last updated: 24 December 2026.
 
 The production website remains a static GitHub Pages deployment. Bill images/PDFs, OCR text and bill line items continue to be processed in the browser. No AWS resources have been created and no backend URL is connected to the live website.
 
-## Backend source merged
+## Backend source prepared
 
-The separate `infrastructure/` project defines Cognito email authentication, an API Gateway HTTP API, Node.js 24 Lambda functions, Aurora PostgreSQL Serverless v2 with the HTTPS Data API, Secrets Manager credentials, database schema bootstrap, moderated public reviews, opt-in aggregate audit storage and an authenticated account-deletion route.
+The separate `infrastructure/` project defines:
+- Cognito email sign-up, email verification, password recovery and a server-managed `admins` group.
+- API Gateway HTTP API with JWT authorization for private routes.
+- Node.js 24 Lambda API and schema-bootstrap functions.
+- Aurora PostgreSQL Serverless v2 created by the account owner through AWS Express configuration, inside the private VPC.
+- IAM database authentication with short-lived tokens for PostgreSQL users `postgres` (bootstrap) and `checkmybill_app` (application).
+- Private isolated subnets, a DB subnet group, and a security group that permits PostgreSQL only from the backend Lambda security group.
+- Public moderated reviews and optional saved aggregate audit summaries.
+- No bill/document upload endpoint; all bill files, OCR and line items remain local to the browser.
 
-Aurora is private in isolated VPC subnets, encrypted at rest, limited to a 1-ACU maximum, and configured to pause at zero ACUs when idle. Lambda uses the Data API rather than opening a database socket, so the backend does not require a NAT gateway or paid Secrets Manager VPC endpoint.
-
-The API does not accept patient bills, images, PDFs, raw extracted OCR or raw bill line items. Saved audits accept only aggregate totals/counts after explicit consent. Public reviews are pending moderation. Administrative API routes require both a valid Cognito JWT and membership in the server-managed `admins` group.
+The Free Plan restriction is important: AWS states that its Aurora PostgreSQL Free Plan offer supports only clusters created with Express configuration. The CDK code therefore creates the private network first; the account owner creates the Express database within it; the second deployment connects the backend to that database. The cluster is capped at 1 ACU and can auto-pause at 0 ACUs.
 
 ## Automated checks
 
-- Existing frontend tests, TypeScript checks and static build passed after the backend foundation merge.
-- Backend infrastructure TypeScript check and CloudFormation synthesis passed.
-- Additional regression tests cover public health response, unknown routes, malformed/oversized requests, strict review validation, honeypot rejection, required authentication and admin-group enforcement.
-- CDK assertions check encrypted Aurora Serverless capacity bounds, private database networking, no NAT gateway, Cognito email authentication, JWT-protected account/admin routes, and the absence of a bill-upload route.
+- Existing frontend tests, TypeScript checks and static build are separate from the backend.
+- Backend tests cover public health, unknown routes, malformed and oversized requests, strict review validation, honeypot rejection, private route authentication and admin-group enforcement.
+- CDK tests check private isolated networking, zero NAT gateways, the PostgreSQL security-group rule, Aurora as a separately created Express resource, IAM DB connection policy, Cognito and JWT routes, and the absence of bill-upload routes.
+- Backend CI runs tests, TypeScript validation and CloudFormation synthesis.
 
 ## Account-owner actions still required
 
-1. Enable MFA for the existing AWS root account and confirm the credits/Free Plan status.
-2. Set a small AWS Budget alert.
-3. Create the GitHub OIDC deployment role with `infrastructure/bootstrap/github-actions-oidc.yml` through CloudFormation.
-4. Run the one-time CDK bootstrap in CloudShell in `ap-south-1`.
-5. Set the GitHub environment variable `AWS_DEPLOY_ROLE_ARN` in the `aws-dev` environment.
-6. Run the manual development deployment workflow.
-7. Create/invite the owner Cognito user and assign it to the `admins` group after deployment.
+1. Enable MFA on the existing AWS root account, check credits/Free Plan availability and create a small budget alert.
+2. Create the GitHub OIDC role using `infrastructure/bootstrap/github-actions-oidc.yml`.
+3. Bootstrap CDK in `ap-south-1` once using AWS CloudShell.
+4. Create the GitHub `aws-dev` environment and add `AWS_DEPLOY_ROLE_ARN`.
+5. Run the `network` deployment phase.
+6. Create the Aurora PostgreSQL database using **Express configuration**, placing it in the private VPC/subnet group/security group from the network outputs. Set capacity 0–1 ACUs and initial database `checkmybill`.
+7. Add `AURORA_DB_HOST` and `AURORA_CLUSTER_RESOURCE_ID` to the GitHub `aws-dev` environment.
+8. Run the `backend` deployment phase.
+9. Share the non-secret outputs `ApiBaseUrl`, `CognitoUserPoolId` and `CognitoWebClientId) so the frontend can be connected after verification.
 
-Do not send passwords, root access keys, secret values, database passwords or MFA codes in chat.
+Do not send passwords, root access keys, database passwords, secret values or MFA codes in chat.
 
 ## Release gates
 
-- Verify the exact Aurora Serverless engine version and Data API availability in Mumbai at deploy time.
-- Validate actual AWS charges and service quotas before allowing public use.
+- Verify Aurora Express is in the VPC, with the internet access gateway disabled.
+- Confirm IAM PostgreSQL authentication and the `rds_iam` application-user grant.
 - Test Cognito registration, email verification, login, token refresh and recovery.
-- Test API JWT checks, per-user data ownership, account deletion and admin-group enforcement.
-- Test review spam controls, moderation and deletion.
-- Complete account data export/deletion and privacy notice review before exposing account features in the frontend.
-- Live frontend integration must preserve the existing design, bill-check flow, browser-only OCR and mobile performance.
+- Test API JWT checks, per-user data ownership, saved-audit consent, review moderation and account/data deletion.
+- Complete privacy notice changes before exposing account features in the frontend.
+- Live frontend integration must preserve the existing design, browser-only bill processing and mobile performance.

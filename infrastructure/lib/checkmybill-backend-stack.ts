@@ -6,17 +6,19 @@ import * as integrations from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import * as authorizers from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as cr from 'aws-cdk-lib/custom-resources';
-import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as iam from 'aws-cdk-lib/aws-iam';
+import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as nodejs from 'aws-cdk-lib/aws-lambda-nodejs';
 import * as logs from 'aws-cdk-lib/aws-logs';
-import * as rds from 'aws-cdk-lib/aws-rds';
-import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import { Construct } from 'constructs';
+import { CheckMyBillNetworkStack } from './checkmybill-network-stack';
 
 export interface CheckMyBillBackendStackProps extends cdk.StackProps {
   stage: string;
+  network: CheckMyBillNetworkStack;
+  databaseHost: string;
+  databaseResourceId: string;
 }
 
 export class CheckMyBillBackendStack extends cdk.Stack {
@@ -25,68 +27,40 @@ export class CheckMyBillBackendStack extends cdk.Stack {
 
     const appName = 'checkmybill';
     const stage = props.stage;
+    const databaseName = 'checkmybill';
+    const caBundlePath = path.join(__dirname, '../certs/global-bundle.pem');
 
-    // Only the database is placed in private subnets. Lambdas use the
-    // authenticated RDS Data API over HTTPS, so no NAT gateway, database
-    // ingress rule, or paid Secrets Manager VPC endpoint is needed.
-    const vpc = new ec2.Vpc(this, 'DatabaseVpc', {
-      maxAzs: 2,
-      natGateways: 0,
-      subnetConfiguration: [
-        {
-          name: 'DatabaseIsolated',
-          subnetType: ec2.SubnetType.PRIVATE_ISOLATED,
-          cidrMask: 24,
-        },
-      ],
-      enableDnsSupport: true,
-      enableDnsHostnames: true,
+    const appDatabaseUserArn = this.formatArn({
+      service: 'rds-db',
+      resource: 'dbuser',
+      resourceName: `${props.databaseResourceId}/checkmybill_app`,
+      arnFormat: cdk.ArnFormat.COLON_RESOURCE_NAME,
+    });
+    const adminDatabaseUserArn = this.formatArn({
+      service: 'rds-db',
+      resource: 'dbuser',
+      resourceName: `${props.databaseResourceId}/postgres`,
+      arnFormat: cdk.ArnFormat.COLON_RESOURCE_NAME,
     });
 
-    const databaseSecurityGroup = new ec2.SecurityGroup(this, 'DatabaseSecurityGroup', {
-      vpc,
-      description: 'Aurora PostgreSQL has no public or direct TCP ingress; clients use the AWS RDS Data API.',
-      allowAllOutbound: false,
-    });
+    const commonEnvironment = {
+      DB_HOST: props.databaseHost,
+      DB_PORT: '5432',
+      DB_NAME: databaseName,
+      RDS_CA_BUNDLE_PATH: '/var/task/global-bundle.pem',
+      NODE_OPTIONS: '--enable-source-maps',
+    };
 
-    const database = new rds.DatabaseCluster(this, 'PostgresCluster', {
-      defaultDatabaseName: 'checkmybill',
-      engine: rds.DatabaseClusterEngine.auroraPostgres({
-        version: rds.AuroraPostgresEngineVersion.of('17.4', '17'),
-      }),
-      writer: rds.ClusterInstance.serverlessV2('writer'),
-      serverlessV2MinCapacity: 0,
-      serverlessV2MaxCapacity: 1,
-      enableDataApi: true,
-      credentials: rds.Credentials.fromGeneratedSecret('checkmybill_admin', {
-        secretName: `/${appName}/${stage}/database/admin`,
-      }),
-      vpc,
-      vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
-      securityGroups: [databaseSecurityGroup],
-      storageEncrypted: true,
-      backup: { retention: Duration.days(1) },
-      deletionProtection: true,
-      removalPolicy: RemovalPolicy.RETAIN,
-      cloudwatchLogsExports: ['postgresql'],
-      cloudwatchLogsRetention: logs.RetentionDays.ONE_MONTH,
-    });
-
-    if (!database.secret) {
-      throw new Error('Aurora did not create its expected administrator secret.');
-    }
-
-    const applicationDatabaseSecret = new secretsmanager.Secret(this, 'ApplicationDatabaseSecret', {
-      secretName: `/${appName}/${stage}/database/application`,
-      description: 'Least-privilege PostgreSQL login for CheckMyBill application Lambdas.',
-      generateSecretString: {
-        secretStringTemplate: JSON.stringify({ username: 'checkmybill_app' }),
-        generateStringKey: 'password',
-        passwordLength: 48,
-        excludePunctuation: true,
+    const bundling: nodejs.BundlingOptions = {
+      externalModules: [],
+      commandHooks: {
+        beforeBundling: () => [],
+        beforeInstall: () => [],
+        afterBundling: (_inputDir: string, outputDir: string) => [
+          `if [ -f "${caBundlePath}" ]; then cp "${caBundlePath}" "${outputDir}/global-bundle.pem"; else echo "RDS CA bundle is fetched by npm run synth"; fi`,
+        ],
       },
-      removalPolicy: RemovalPolicy.RETAIN,
-    });
+    };
 
     const userPool = new cognito.UserPool(this, 'UserPool', {
       userPoolName: `${appName}-${stage}-users`,
@@ -132,35 +106,27 @@ export class CheckMyBillBackendStack extends cdk.Stack {
       precedence: 0,
     });
 
-    const secretReaderEnvironment = {
-      DB_CLUSTER_ARN: database.clusterArn,
-      DB_NAME: 'checkmybill',
-      DB_SECRET_ARN: applicationDatabaseSecret.secretArn,
-      NODE_OPTIONS: '--enable-source-maps',
-    };
-
     const apiHandler = new nodejs.NodejsFunction(this, 'ApiHandler', {
       entry: path.join(__dirname, '../lambda/api.ts'),
       handler: 'handler',
       runtime: lambda.Runtime.NODEJS_24_X,
       memorySize: 512,
-      timeout: Duration.seconds(20),
+      timeout: Duration.seconds(28),
       reservedConcurrentExecutions: 5,
+      vpc: props.network.vpc,
+      vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
+      securityGroups: [props.network.applicationSecurityGroup],
       environment: {
-        ...secretReaderEnvironment,
-        USER_POOL_ID: userPool.userPoolId,
+        ...commonEnvironment,
+        DB_USER: 'checkmybill_app',
       },
+      bundling,
       logRetention: logs.RetentionDays.ONE_MONTH,
       description: 'CheckMyBill authenticated profile, opt-in aggregate audit and public review API.',
     });
-    applicationDatabaseSecret.grantRead(apiHandler);
     apiHandler.addToRolePolicy(new iam.PolicyStatement({
-      actions: ['rds-data:ExecuteStatement'],
-      resources: [database.clusterArn],
-    }));
-    apiHandler.addToRolePolicy(new iam.PolicyStatement({
-      actions: ['cognito-idp:AdminDeleteUser'],
-      resources: [userPool.userPoolArn],
+      actions: ['rds-db:connect'],
+      resources: [appDatabaseUserArn],
     }));
 
     const bootstrapHandler = new nodejs.NodejsFunction(this, 'DatabaseBootstrapHandler', {
@@ -169,21 +135,21 @@ export class CheckMyBillBackendStack extends cdk.Stack {
       runtime: lambda.Runtime.NODEJS_24_X,
       memorySize: 512,
       timeout: Duration.minutes(5),
+      reservedConcurrentExecutions: 1,
+      vpc: props.network.vpc,
+      vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
+      securityGroups: [props.network.applicationSecurityGroup],
       environment: {
-        DB_CLUSTER_ARN: database.clusterArn,
-        DB_NAME: 'checkmybill',
-        ADMIN_SECRET_ARN: database.secret.secretArn,
-        APP_SECRET_ARN: applicationDatabaseSecret.secretArn,
-        NODE_OPTIONS: '--enable-source-maps',
+        ...commonEnvironment,
+        DB_USER: 'postgres',
       },
+      bundling,
       logRetention: logs.RetentionDays.ONE_MONTH,
-      description: 'One-time Aurora PostgreSQL role and schema bootstrap invoked by CloudFormation.',
+      description: 'Initialises the CheckMyBill PostgreSQL roles and schema using IAM database authentication.',
     });
-    database.secret.grantRead(bootstrapHandler);
-    applicationDatabaseSecret.grantRead(bootstrapHandler);
     bootstrapHandler.addToRolePolicy(new iam.PolicyStatement({
-      actions: ['rds-data:ExecuteStatement'],
-      resources: [database.clusterArn],
+      actions: ['rds-db:connect'],
+      resources: [adminDatabaseUserArn],
     }));
 
     const databaseBootstrapProvider = new cr.Provider(this, 'DatabaseBootstrapProvider', {
@@ -194,11 +160,12 @@ export class CheckMyBillBackendStack extends cdk.Stack {
     const databaseSchemaBootstrap = new cdk.CustomResource(this, 'DatabaseSchemaBootstrap', {
       serviceToken: databaseBootstrapProvider.serviceToken,
       properties: {
-        SchemaVersion: '2026-12-24-002',
-        DatabaseName: 'checkmybill',
+        SchemaVersion: '2026-12-24-003',
+        DatabaseName: databaseName,
+        DatabaseResourceId: props.databaseResourceId,
       },
     });
-    databaseSchemaBootstrap.node.addDependency(database);
+    databaseSchemaBootstrap.node.addDependency(props.network);
 
     const apiAccessLogs = new logs.LogGroup(this, 'ApiAccessLogs', {
       retention: logs.RetentionDays.ONE_MONTH,
@@ -207,7 +174,7 @@ export class CheckMyBillBackendStack extends cdk.Stack {
 
     const api = new apigwv2.HttpApi(this, 'HttpApi', {
       apiName: `${appName}-${stage}-api`,
-      description: 'CheckMyBill API. Bill files and raw bill line items are never accepted by this API.',
+      description: 'CheckMyBill API. Bill files and raw OCR content are never accepted by this API.',
       corsPreflight: {
         allowOrigins: ['https://checkmybill.in', 'http://localhost:4173'],
         allowHeaders: ['authorization', 'content-type'],
@@ -300,13 +267,13 @@ export class CheckMyBillBackendStack extends cdk.Stack {
       value: userPoolClient.userPoolClientId,
       description: 'Public Cognito application client ID. This is not a secret.',
     });
-    new cdk.CfnOutput(this, 'DatabaseClusterArn', {
-      value: database.clusterArn,
-      description: 'Aurora PostgreSQL Serverless cluster ARN. The cluster remains private.',
+    new cdk.CfnOutput(this, 'DatabaseHost', {
+      value: props.databaseHost,
+      description: 'Private Aurora PostgreSQL Express endpoint used by the backend.',
     });
-    new cdk.CfnOutput(this, 'DatabaseApplicationSecretArn', {
-      value: applicationDatabaseSecret.secretArn,
-      description: 'Secrets Manager ARN for the least-privilege application database user.',
+    new cdk.CfnOutput(this, 'DatabaseResourceId', {
+      value: props.databaseResourceId,
+      description: 'Aurora cluster resource identifier used for IAM database authorisation.',
     });
   }
 }

@@ -1,17 +1,9 @@
-import {
-  AdminDeleteUserCommand,
-  CognitoIdentityProviderClient,
-} from '@aws-sdk/client-cognito-identity-provider';
-import {
-  ExecuteStatementCommand,
-  RDSDataClient,
-  type SqlParameter,
-} from '@aws-sdk/client-rds-data';
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
+import type { Pool } from 'pg';
 import { z } from 'zod';
+import { createDatabasePool } from './database';
 
-const dataApi = new RDSDataClient({ region: process.env.AWS_REGION });
-const cognito = new CognitoIdentityProviderClient({ region: process.env.AWS_REGION });
+let pool: Pool | undefined;
 
 const reviewSchema = z.object({
   displayName: z.string().trim().min(2).max(60).optional(),
@@ -57,7 +49,7 @@ function parseBody(event: APIGatewayProxyEventV2): unknown {
 }
 
 function getClaims(event: APIGatewayProxyEventV2): Record<string, unknown> {
-  // Public routes have no authorizer; private routes receive JWT claims.
+  // Public routes have no authorizer; private routes receive Cognito JWT claims.
   const context = event.requestContext as typeof event.requestContext & {
     authorizer?: { jwt?: { claims?: Record<string, unknown> } };
   };
@@ -83,54 +75,28 @@ function isAdministrator(event: APIGatewayProxyEventV2): boolean {
   return false;
 }
 
-function toSqlParameter(name: string, value: unknown): SqlParameter {
-  if (value === null || value === undefined) return { name, value: { isNull: true } };
-  if (typeof value === 'string') return { name, value: { stringValue: value } };
-  if (typeof value === 'boolean') return { name, value: { booleanValue: value } };
-  if (typeof value === 'number') {
-    return Number.isInteger(value)
-      ? { name, value: { longValue: value } }
-      : { name, value: { doubleValue: value } };
+function database(): Pool {
+  if (!pool) {
+    pool = createDatabasePool('checkmybill_app');
+    pool.on('error', (error: Error) => {
+      console.error(JSON.stringify({
+        level: 'error',
+        message: 'Idle PostgreSQL connection failed',
+        errorName: error.name,
+      }));
+    });
   }
-  throw new Error('UNSUPPORTED_SQL_PARAMETER');
+  return pool;
 }
 
-async function query(
-  sql: string,
-  values: unknown[] = [],
-): Promise<{ rows: Array<Record<string, unknown>>; rowCount: number }> {
-  const parameters: SqlParameter[] = [];
-  let statement = sql;
-  values.forEach((value, index) => {
-    const number = index + 1;
-    statement = statement.replace(new RegExp('\\$' + number + '(?![0-9])', 'g'), ':p' + number);
-    parameters.push(toSqlParameter('p' + number, value));
-  });
-
-  const resourceArn = process.env.DB_CLUSTER_ARN;
-  const secretArn = process.env.DB_SECRET_ARN;
-  const databaseName = process.env.DB_NAME;
-  if (!resourceArn || !secretArn || !databaseName) {
-    throw new Error('DATABASE_CONFIGURATION_MISSING');
-  }
-
-  const result = await dataApi.send(new ExecuteStatementCommand({
-    resourceArn,
-    secretArn,
-    database: databaseName,
-    sql: statement,
-    parameters,
-    formatRecordsAs: 'JSON',
-  }));
-
-  const rows = result.formattedRecords
-    ? JSON.parse(result.formattedRecords) as Array<Record<string, unknown>>
-    : [];
+async function query(sql: string, values: unknown[] = []): Promise<{
+  rows: Array<Record<string, unknown>>;
+  rowCount: number;
+}> {
+  const result = await database().query(sql, values);
   return {
-    rows,
-    rowCount: typeof result.numberOfRecordsUpdated === 'number'
-      ? result.numberOfRecordsUpdated
-      : rows.length,
+    rows: result.rows as Array<Record<string, unknown>>,
+    rowCount: result.rowCount ?? result.rows.length,
   };
 }
 
@@ -164,23 +130,13 @@ export async function handler(event: APIGatewayProxyEventV2): Promise<APIGateway
 
     if (method === 'DELETE' && path === '/v1/me') {
       const userSub = getUserSub(event);
-      const claims = getClaims(event);
-      const username = claims.username ?? claims['cognito:username'];
-      if (!userSub || typeof username !== 'string' || username.length > 128) {
-        return response(401, { error: 'AUTHENTICATION_REQUIRED' });
-      }
-
-      // Delete user-owned database records first. Saved audit summaries cascade
-      // from the profile; public community reviews are separate submissions.
+      if (!userSub) return response(401, { error: 'AUTHENTICATION_REQUIRED' });
       await query('DELETE FROM user_profiles WHERE cognito_sub = $1', [userSub]);
-
-      const userPoolId = process.env.USER_POOL_ID;
-      if (!userPoolId) throw new Error('USER_POOL_CONFIGURATION_MISSING');
-      await cognito.send(new AdminDeleteUserCommand({
-        UserPoolId: userPoolId,
-        Username: username,
-      }));
-      return response(200, { deleted: true });
+      return response(200, {
+        deleted: true,
+        savedAuditsDeleted: true,
+        cognitoAccountDeletion: 'The signed-in client must also call Cognito DeleteUser.',
+      });
     }
 
     if (method === 'GET' && path === '/v1/reviews') {

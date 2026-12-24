@@ -2,6 +2,15 @@ name: Deploy CheckMyBill AWS development backend
 
 on:
   workflow_dispatch:
+    inputs:
+      phase:
+        description: Deploy private networking first, then the PostgreSQL backend after the Aurora Express database is created.
+        required: true
+        type: choice
+        default: network
+        options:
+          - network
+          - backend
 
 permissions:
   contents: read
@@ -13,12 +22,15 @@ concurrency:
 
 jobs:
   deploy:
-    name: Deploy development backend
+    name: Deploy development backend (${{ inputs.phase }})
     runs-on: ubuntu-latest
     environment: aws-dev
     defaults:
       run:
         working-directory: infrastructure
+    env:
+      AURORA_DB_HOST: ${{ vars.AURORA_DB_HOST }}
+      AURORA_CLUSTER_RESOURCE_ID: ${{ vars.AURORA_CLUSTER_RESOURCE_ID }}
     steps:
       - name: Restrict AWS deployment to main
         run: |
@@ -27,13 +39,20 @@ jobs:
             exit 1
           fi
 
-      - name: Check deployment role configuration
+      - name: Check deployment role and phase configuration
         env:
           AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          DEPLOY_PHASE: ${{ inputs.phase }}
         run: |
           if [ -z "$AWS_DEPLOY_ROLE_ARN" ]; then
-            echo "::error::Set the AWS_DEPLOY_ROLE_ARN variable in the aws-dev GitHub environment first."
+            echo "::error::Set AWS_DEPLOY_ROLE_ARN in the aws-dev GitHub environment."
             exit 1
+          fi
+          if [ "$DEPLOY_PHASE" = "backend" ]; then
+            if [ -z "$AURORA_DB_HOST" ] || [ -z "$AURORA_CLUSTER_RESOURCE_ID" ]; then
+              echo "::error::Set AURORA_DB_HOST and AURORA_CLUSTER_RESOURCE_ID after creating the Aurora Express database."
+              exit 1
+            fi
           fi
 
       - name: Checkout
@@ -63,8 +82,16 @@ jobs:
       - name: Type-check backend infrastructure
         run: npm run typecheck
 
-      - name: Synthesize CloudFormation templates
+      - name: Run backend tests
+        run: npm test
+
+      - name: Synthesize backend infrastructure
         run: npm run synth
 
-      - name: Deploy development stack
-        run: npm run deploy -- --context stage=dev
+      - name: Deploy private network foundation
+        if: ${{ inputs.phase == 'network' }}
+        run: npm run deploy -- CheckMyBillNetwork-dev --context stage=dev --context phase=network
+
+      - name: Deploy database-backed backend
+        if: ${{ inputs.phase == 'backend' }}
+        run: npm run deploy -- --all --context stage=dev --context phase=backend --context databaseHost="$AURORA_DB_HOST" --context databaseResourceId="$AURORA_CLUSTER_RESOURCE_ID"
