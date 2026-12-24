@@ -25,7 +25,7 @@ export class CheckMyBillNetworkStack extends cdk.Stack {
     const stage = props.stage;
 
     this.vpc = new ec2.Vpc(this, 'BackendVpc', {
-      maxAzs: 2,
+      maxAzs: 3,
       natGateways: 0,
       subnetConfiguration: [
         {
