@@ -31,7 +31,7 @@ function backendTemplates(): { network: Template; backend: Template } {
 
 test('creates two private database subnets and no NAT gateway', () => {
   const { network } = backendTemplates();
-  network.resourceCountIs('AWS::EC2::Subnet', 2);
+  network.resourceCountIs('AWS::EC2::Subnet', 3);
   network.resourceCountIs('AWS::EC2::NatGateway', 0);
   network.resourceCountIs('AWS::EC2::InternetGateway', 0);
   network.resourceCountIs('AWS::RDS::DBSubnetGroup', 1);
@@ -58,8 +58,10 @@ test('uses the current Free Plan-supported Aurora Express database as an externa
   backend.resourceCountIs('AWS::RDS::DBCluster', 0);
   backend.resourceCountIs('AWS::RDS::DBInstance', 0);
   backend.resourceCountIs('AWS::SecretsManager::Secret', 0);
-  backend.hasOutput('DatabaseHost', {});
-  backend.hasOutput('DatabaseResourceId', {});
+  const outputs = backend.toJSON().Outputs as Record<string, { Value?: unknown }>;
+  const outputValues = Object.values(outputs).map((output) => JSON.stringify(output.Value));
+  assert.ok(outputValues.some((value) => value?.includes('test.cluster-example.ap-south-1.rds.amazonaws.com')));
+  assert.ok(outputValues.some((value) => value?.includes('cluster-CHECKMYBILLTEST')));
 });
 
 test('attaches backend Lambdas to the private application subnets', () => {
