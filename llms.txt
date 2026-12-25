@@ -1,0 +1,43 @@
+# CheckMyBill
+
+> CheckMyBill is a free, independent, browser-based tool that helps people in India review itemised hospital bills. The bill document is processed on the user's device and is not uploaded to CheckMyBill.
+
+## What the tool does
+
+- Reads an itemised hospital bill supplied as a PDF or image in the browser.
+- Helps organise bill entries and flags possible repeated descriptions or selected package overlaps for the user to verify.
+- Compares selected entries against a limited set of CGHS schedule references where the available context matches.
+- Prepares questions and a clarification-letter draft for the user to review.
+
+## Important limits
+
+- OCR can make mistakes. Users should check extracted descriptions, quantities and amounts.
+- A flag is a prompt to ask the hospital for an explanation, not proof of an error or overcharge.
+- The current CGHS reference dataset contains 129 selected entries: 3 consultations and 126 laboratory investigations.
+- The subset includes selected Tier I (X) and Tier III (Z) values. Tier II (Y) values are not included or inferred.
+- The public laboratory table displays selected Tier I (X) values only.
+- The reference source is the CGHS schedule dated 3 October 2025 and effective 13 October 2025. Check the official listing for later orders or corrigenda.
+- CGHS amounts apply in their defined scheme and eligible reimbursement contexts. They are not universal price caps for private or self-pay hospital bills.
+- AB-PMJAY rates, most procedures, surgery packages, medicines and consumables are not included.
+- CheckMyBill does not provide legal, medical, insurance or reimbursement advice.
+
+## Key pages
+
+- [Home and bill checker](https://checkmybill.in/)
+- [How to get an itemised hospital bill](https://checkmybill.in/itemised-hospital-bill/)
+- [Hospital bill checklist](https://checkmybill.in/hospital-bill-checklist/)
+- [CGHS rates explained](https://checkmybill.in/cghs-rates/)
+- [Selected CGHS laboratory rates](https://checkmybill.in/cghs-lab-test-rates/)
+- [Hospital bill terms](https://checkmybill.in/hospital-bill-terms/)
+- [CGHS source documents and dataset coverage](https://checkmybill.in/data-sources/)
+- [Privacy policy](https://checkmybill.in/privacy/)
+- [Disclaimer and scope](https://checkmybill.in/disclaimer/)
+- [About CheckMyBill](https://checkmybill.in/about/)
+- [Contact and feedback](https://checkmybill.in/contact/)
+
+## Contact and source code
+
+- Feedback and corrections: https://checkmybill.in/contact/
+- Source code: https://github.com/singhyashkumar/hospital-bill-auditor
+
+Do not send unredacted patient documents in public issues or feedback.

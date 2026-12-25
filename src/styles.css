@@ -3115,3 +3115,15 @@ img.brand-mark {
   .guide-download-card { align-items:stretch; }
   .guide-download-card .button { width:100%; justify-content:center; }
 }
+
+
+/* Accessible, mobile-readable FAQ accordions for guide pages. */
+.guide-faq { margin: 34px 0 30px; }
+.guide-faq h2 { margin: 34px 0 12px; color: var(--navy); font-size: clamp(23px, 3vw, 29px); line-height: 1.25; letter-spacing: -.6px; }
+.guide-faq details { border-bottom: 1px solid #e1ebe5; padding: 16px 0; }
+.guide-faq summary { list-style: none; cursor: pointer; display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; color: var(--navy); font-size: 16px; line-height: 1.5; font-weight: 750; }
+.guide-faq summary::-webkit-details-marker { display: none; }
+.guide-faq summary::after { content: "+"; flex: 0 0 auto; color: var(--teal); font-size: 22px; line-height: 1.2; }
+.guide-faq details[open] summary::after { content: "−"; }
+.guide-faq details p { margin: 12px 26px 0 0; max-width: 760px; color: #435f64; font-size: 15px; line-height: 1.75; }
+#lb001-urine-routine, #lb012-cbc, #lb055-blood-glucose, #lb122-hba1c, #lb123-kft, #lb124-lft, #lb125-lipid-profile { scroll-margin-top: 20px; }
